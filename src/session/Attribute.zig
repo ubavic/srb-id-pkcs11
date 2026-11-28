@@ -1,6 +1,5 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
-
-const pkcs = @import("../pkcs.zig");
 
 pub const Attribute = @This();
 

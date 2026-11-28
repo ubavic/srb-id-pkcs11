@@ -1,7 +1,7 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
 
 const hasher = @import("../hasher.zig");
-const pkcs = @import("../../pkcs.zig");
 
 const HasherType = hasher.HasherType;
 

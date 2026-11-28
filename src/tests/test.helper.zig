@@ -1,11 +1,11 @@
 const builtin = @import("builtin");
+const pkcs = @import("pkcs");
 const std = @import("std");
 
 const KeyPair = @import("KeyPair.helper.zig");
 const ModuleState = @import("../ModuleState.zig").ModuleState;
 const object = @import("../session/object.zig");
 const operation = @import("../session/operation.zig");
-const pkcs = @import("../pkcs.zig");
 const PublicKeyFile = @import("../smart-card/PublicKeyFile.zig");
 const reader = @import("../smart-card/reader.zig");
 

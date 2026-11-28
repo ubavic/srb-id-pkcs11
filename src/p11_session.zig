@@ -1,5 +1,6 @@
+const pkcs = @import("pkcs");
+
 const PaddedPin = @import("smart-card/PaddedPin.zig");
-const pkcs = @import("pkcs.zig");
 const reader = @import("smart-card/reader.zig");
 
 pub fn openSession(

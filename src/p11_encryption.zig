@@ -1,7 +1,7 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
 
 const operation = @import("session/operation.zig");
-const pkcs = @import("pkcs.zig");
 
 pub fn encryptInit(
     state: anytype,

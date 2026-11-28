@@ -1,4 +1,4 @@
-const pkcs = @import("pkcs.zig");
+const pkcs = @import("pkcs");
 
 pub fn generateKey(
     _: anytype,

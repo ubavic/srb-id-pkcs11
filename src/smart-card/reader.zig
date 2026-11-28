@@ -1,9 +1,9 @@
-const std = @import("std");
 const pcsc = @import("pcsc");
+const pkcs = @import("pkcs");
+const std = @import("std");
 
 const atr = @import("atr.zig");
 const Card = @import("Card.zig");
-const pkcs = @import("../pkcs.zig");
 
 pub var next_reader_id: pkcs.CK_SLOT_ID = 1;
 

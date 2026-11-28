@@ -1,7 +1,7 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
 
 const object = @import("../object.zig");
-const pkcs = @import("../../pkcs.zig");
 
 test "parse certificate" {
     const ta = std.testing.allocator;

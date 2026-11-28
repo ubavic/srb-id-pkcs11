@@ -13,19 +13,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/module.zig"),
     });
 
-    const options = b.addOptions();
-    options.addOption(std.SemanticVersion, "version", semver);
-    mod.addImport("options", options.createModule());
-
-    const pcsc_dep = b.dependency("pcsc", .{
-        .target = target,
-        .optimize = optimize,
-        .link_system_pcsclite = (target.result.os.tag == .linux),
-    });
-
-    const pcsc_mod = pcsc_dep.module("pcsc");
-
-    mod.addImport("pcsc", pcsc_mod);
+    addImports(b, mod, target, optimize);
 
     const lib = b.addLibrary(.{
         .linkage = std.builtin.LinkMode.dynamic,
@@ -62,4 +50,29 @@ pub fn build(b: *std.Build) void {
 
     const coverage_step = b.step("coverage", "Generate test coverage");
     coverage_step.dependOn(&kcov.step);
+}
+
+fn addImports(b: *std.Build, module: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize) void {
+    const options = b.addOptions();
+    options.addOption(std.SemanticVersion, "version", semver);
+    module.addImport("options", options.createModule());
+
+    const pcsc_module = b.dependency(
+        "pcsc",
+        .{
+            .target = target,
+            .optimize = optimize,
+            .link_system_pcsclite = (target.result.os.tag == .linux),
+        },
+    ).module("pcsc");
+    module.addImport("pcsc", pcsc_module);
+
+    const pkcs_module = b.addModule(
+        "pkcs",
+        .{
+            .root_source_file = b.path("src/lib/pkcs.zig"),
+            .target = target,
+        },
+    );
+    module.addImport("pkcs", pkcs_module);
 }

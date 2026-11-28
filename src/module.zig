@@ -1,8 +1,9 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
 
-const pkcs = @import("pkcs.zig");
-const pkcs_error = @import("pkcs_error.zig");
-const PkcsError = pkcs_error.PkcsError;
+const Card = @import("smart-card/Card.zig");
+const ModuleState = @import("ModuleState.zig").ModuleState;
+const PkcsError = @import("pkcs_error.zig").PkcsError;
 
 const p11_decryption = @import("p11_decryption.zig");
 const p11_digest = @import("p11_digest.zig");
@@ -17,9 +18,6 @@ const p11_session = @import("p11_session.zig");
 const p11_sign = @import("p11_sign.zig");
 const p11_slot_and_token = @import("p11_slot_and_token.zig");
 const p11_verify = @import("p11_verify.zig");
-
-const Card = @import("smart-card/Card.zig");
-const ModuleState = @import("ModuleState.zig").ModuleState;
 
 var state: ModuleState(Card) = .{
     .initialized = false,

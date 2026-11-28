@@ -1,7 +1,7 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
 
 const HealthyCard = @import("HealthyCard.helper.zig");
-const pkcs = @import("../pkcs.zig");
 const p11_digest = @import("../p11_digest.zig");
 const test_helpers = @import("test.helper.zig");
 

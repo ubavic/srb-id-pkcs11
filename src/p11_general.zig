@@ -1,7 +1,7 @@
-const std = @import("std");
 const pcsc = @import("pcsc");
+const pkcs = @import("pkcs");
+const std = @import("std");
 
-const pkcs = @import("pkcs.zig");
 const reader = @import("smart-card/reader.zig");
 const version = @import("options").version;
 

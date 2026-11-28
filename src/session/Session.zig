@@ -1,3 +1,4 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
 
 const Index = @import("../smart-card/Index.zig");
@@ -5,7 +6,6 @@ const MetaFile = @import("../smart-card/MetaFile.zig");
 const object = @import("object.zig");
 const operations = @import("operation.zig");
 const PaddedPin = @import("../smart-card/PaddedPin.zig");
-const pkcs = @import("../pkcs.zig");
 const PublicKeyFile = @import("../smart-card/PublicKeyFile.zig");
 const reader = @import("../smart-card/reader.zig");
 

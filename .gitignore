@@ -1,4 +1,3 @@
-lib/
 test/*
 zig-out/
 .zig-cache/

@@ -1,9 +1,9 @@
+const pkcs = @import("pkcs");
 const std = @import("std");
 const version = @import("options").version;
 
 const HealthyCard = @import("HealthyCard.helper.zig");
 const ModuleState = @import("../ModuleState.zig").ModuleState;
-const pkcs = @import("../pkcs.zig");
 const p11_general = @import("../p11_general.zig");
 const reader = @import("../smart-card/reader.zig");
 const test_helpers = @import("test.helper.zig");
