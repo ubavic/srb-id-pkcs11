@@ -211,7 +211,6 @@ pub fn findObjects(
     object_count: ?*pkcs.CK_ULONG,
 ) error{
     ArgumentsBad,
-    AttributeTypeInvalid, //TODO: remove
     CryptokiNotInitialized,
     FunctionFailed,
     HostMemory,

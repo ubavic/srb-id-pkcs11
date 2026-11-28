@@ -66,10 +66,11 @@ pub const Object = union(enum) {
         };
     }
 
-    pub fn hasAttributeValue(self: *const Object, allocator: std.mem.Allocator, attribute: Attribute) !bool {
-        const attribute_size = self.getAttributeSize(attribute.attribute_type) catch |err| switch (err) {
-            error.AttributeTypeInvalid => return false,
-        };
+    pub fn hasAttributeValue(self: *const Object, allocator: std.mem.Allocator, attribute: Attribute) error{HostMemory}!bool {
+        const attribute_size = self.getAttributeSize(attribute.attribute_type) catch |err|
+            switch (err) {
+                error.AttributeTypeInvalid => return false,
+            };
 
         if (attribute_size != attribute.value.len)
             return false;
@@ -78,7 +79,11 @@ pub const Object = union(enum) {
             return error.HostMemory;
         defer allocator.free(buffer);
 
-        const object_attribute = try self.getAttribute(buffer, attribute.attribute_type);
+        const object_attribute = self.getAttribute(buffer, attribute.attribute_type) catch |err|
+            switch (err) {
+                error.AttributeTypeInvalid => return false,
+                error.HostMemory => return error.HostMemory,
+            };
 
         return std.mem.eql(u8, object_attribute.value, attribute.value);
     }

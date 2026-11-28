@@ -452,3 +452,502 @@ test "getAttributeValue invalid attribute type does not stop processing" {
     try std.testing.expectEqual(@sizeOf(pkcs.CK_ULONG), template[1].ulValueLen);
     try std.testing.expectEqual(pkcs.CKO_PUBLIC_KEY, std.mem.bytesToValue(pkcs.CK_ULONG, &class_buffer));
 }
+
+// Object search
+
+fn searchAttribute(attribute_type: pkcs.CK_ATTRIBUTE_TYPE, value: []const u8) pkcs.CK_ATTRIBUTE {
+    return .{
+        .type = attribute_type,
+        .pValue = if (value.len == 0) null else @constCast(value.ptr),
+        .ulValueLen = value.len,
+    };
+}
+
+const class_public_key: pkcs.CK_OBJECT_CLASS = pkcs.CKO_PUBLIC_KEY;
+const class_private_key: pkcs.CK_OBJECT_CLASS = pkcs.CKO_PRIVATE_KEY;
+
+test "findObjectsInit cryptoki initialization" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    try std.testing.expectError(error.CryptokiNotInitialized, p11_object_management.findObjectsInit(&testing_state, 0, null, 0));
+}
+
+test "findObjectsInit invalid session handle" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+
+    try std.testing.expectError(error.SessionHandleInvalid, p11_object_management.findObjectsInit(&testing_state, 42, null, 0));
+}
+
+test "findObjectsInit does not require login" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+    try test_helpers.expectOperation(&testing_state, id, .search);
+}
+
+test "findObjectsInit operation active" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+    try std.testing.expectError(error.OperationActive, p11_object_management.findObjectsInit(&testing_state, id, null, 0));
+
+    // The first search is still active.
+    try test_helpers.expectOperation(&testing_state, id, .search);
+}
+
+test "findObjectsInit bad arguments" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    // Non-zero count without a template
+    try std.testing.expectError(error.ArgumentsBad, p11_object_management.findObjectsInit(&testing_state, id, null, 1));
+    try test_helpers.expectOperation(&testing_state, id, .none);
+
+    // Attribute claims a value, but has no buffer
+    var template = [_]pkcs.CK_ATTRIBUTE{.{ .type = pkcs.CKA_ID, .pValue = null, .ulValueLen = 4 }};
+    try std.testing.expectError(error.ArgumentsBad, p11_object_management.findObjectsInit(&testing_state, id, &template, template.len));
+    try test_helpers.expectOperation(&testing_state, id, .none);
+}
+
+test "findObjectsInit with template and zero count" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    // Template is ignored when the count is zero.
+    var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&class_private_key))};
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, 0);
+    try test_helpers.expectOperation(&testing_state, id, .search);
+}
+
+test "findObjectsInit copies template" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    var class = class_public_key;
+    var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&class))};
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+
+    // The caller may reuse its memory after FindObjectsInit returns.
+    class = class_private_key;
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+
+    try std.testing.expectEqualSlices(pkcs.CK_OBJECT_HANDLE, &.{test_helpers.public_key_handle}, handles[0..count]);
+}
+
+test "findObjects cryptoki initialization" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    try std.testing.expectError(error.CryptokiNotInitialized, p11_object_management.findObjects(&testing_state, 0, null, 0, null));
+}
+
+test "findObjects invalid session handle" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+
+    var handles: [1]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 7;
+    try std.testing.expectError(error.SessionHandleInvalid, p11_object_management.findObjects(&testing_state, 42, &handles, handles.len, &count));
+    try std.testing.expectEqual(7, count);
+}
+
+test "findObjects operation not initialized" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    var handles: [1]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 7;
+    try std.testing.expectError(error.OperationNotInitialized, p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count));
+    try std.testing.expectEqual(7, count);
+}
+
+test "findObjects bad arguments" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+
+    var handles: [1]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+
+    try std.testing.expectError(error.ArgumentsBad, p11_object_management.findObjects(&testing_state, id, null, handles.len, &count));
+    try std.testing.expectError(error.ArgumentsBad, p11_object_management.findObjects(&testing_state, id, &handles, handles.len, null));
+
+    // A failed call does not end the search.
+    try test_helpers.expectOperation(&testing_state, id, .search);
+}
+
+test "findObjects without objects" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 7;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+    try std.testing.expectEqual(0, count);
+}
+
+test "findObjects empty template when logged out" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+
+    try std.testing.expectEqualSlices(pkcs.CK_OBJECT_HANDLE, &.{test_helpers.public_key_handle}, handles[0..count]);
+}
+
+test "findObjects empty template when logged in" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try test_helpers.login();
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+
+    try std.testing.expectEqualSlices(
+        pkcs.CK_OBJECT_HANDLE,
+        &.{ test_helpers.public_key_handle, test_helpers.private_key_handle },
+        handles[0..count],
+    );
+}
+
+test "findObjects by class" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try test_helpers.login();
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+
+    {
+        var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&class_public_key))};
+        try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+        try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+        try p11_object_management.findObjectsFinal(&testing_state, id);
+
+        try std.testing.expectEqualSlices(pkcs.CK_OBJECT_HANDLE, &.{test_helpers.public_key_handle}, handles[0..count]);
+    }
+
+    {
+        var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&class_private_key))};
+        try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+        try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+        try p11_object_management.findObjectsFinal(&testing_state, id);
+
+        try std.testing.expectEqualSlices(pkcs.CK_OBJECT_HANDLE, &.{test_helpers.private_key_handle}, handles[0..count]);
+    }
+}
+
+test "findObjects private key by class when logged out" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&class_private_key))};
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 7;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+
+    try std.testing.expectEqual(0, count);
+}
+
+test "findObjects by modulus" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try test_helpers.login();
+
+    var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_MODULUS, key_pair.modulus)};
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+
+    // Both halves of the pair share the modulus.
+    try std.testing.expectEqualSlices(
+        pkcs.CK_OBJECT_HANDLE,
+        &.{ test_helpers.public_key_handle, test_helpers.private_key_handle },
+        handles[0..count],
+    );
+}
+
+test "findObjects does not match different modulus" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try test_helpers.login();
+
+    var modulus = try std.testing.allocator.dupe(u8, key_pair.modulus);
+    defer std.testing.allocator.free(modulus);
+    modulus[modulus.len - 1] ^= 0x01;
+
+    var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_MODULUS, modulus)};
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 7;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+
+    try std.testing.expectEqual(0, count);
+}
+
+test "findObjects template must match every attribute" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try test_helpers.login();
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+
+    {
+        var template = [_]pkcs.CK_ATTRIBUTE{
+            searchAttribute(pkcs.CKA_MODULUS, key_pair.modulus),
+            searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&class_private_key)),
+        };
+        try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+        try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+        try p11_object_management.findObjectsFinal(&testing_state, id);
+
+        try std.testing.expectEqualSlices(pkcs.CK_OBJECT_HANDLE, &.{test_helpers.private_key_handle}, handles[0..count]);
+    }
+
+    {
+        // The class contradicts the modulus
+        var template = [_]pkcs.CK_ATTRIBUTE{
+            searchAttribute(pkcs.CKA_MODULUS, key_pair.modulus),
+            searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&pkcs.CKO_CERTIFICATE)),
+        };
+        try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+        try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+        try p11_object_management.findObjectsFinal(&testing_state, id);
+
+        try std.testing.expectEqual(0, count);
+    }
+}
+
+test "findObjects unknown attribute matches nothing" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try test_helpers.login();
+
+    var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_VENDOR_DEFINED + 1, &.{ 0x01, 0x02 })};
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+
+    var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 7;
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+
+    try std.testing.expectEqual(0, count);
+}
+
+test "findObjects in batches" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try test_helpers.login();
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+
+    var handles: [1]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 0;
+
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+    try std.testing.expectEqual(1, count);
+    try std.testing.expectEqual(test_helpers.public_key_handle, handles[0]);
+
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+    try std.testing.expectEqual(1, count);
+    try std.testing.expectEqual(test_helpers.private_key_handle, handles[0]);
+
+    // Search is exhausted
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+    try std.testing.expectEqual(0, count);
+
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+    try std.testing.expectEqual(0, count);
+}
+
+test "findObjects with zero maximum count" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
+
+    var handles: [1]pkcs.CK_OBJECT_HANDLE = .{0};
+    var count: pkcs.CK_ULONG = 7;
+    try p11_object_management.findObjects(&testing_state, id, &handles, 0, &count);
+    try std.testing.expectEqual(0, count);
+    try std.testing.expectEqual(0, handles[0]);
+
+    // Nothing was consumed.
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+    try std.testing.expectEqual(1, count);
+    try std.testing.expectEqual(test_helpers.public_key_handle, handles[0]);
+}
+
+test "findObjectsFinal cryptoki initialization" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    try std.testing.expectError(error.CryptokiNotInitialized, p11_object_management.findObjectsFinal(&testing_state, 0));
+}
+
+test "findObjectsFinal invalid session handle" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+
+    try std.testing.expectError(error.SessionHandleInvalid, p11_object_management.findObjectsFinal(&testing_state, 42));
+}
+
+test "findObjectsFinal operation not initialized" {
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSession(&testing_state);
+
+    try std.testing.expectError(error.OperationNotInitialized, p11_object_management.findObjectsFinal(&testing_state, id));
+}
+
+test "findObjectsFinal ends the search" {
+    var key_pair = try test_helpers.loadKeyPair(test_helpers.key_files[0]);
+    defer key_pair.deinit();
+
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    defer test_helpers.deinitTestingState(&testing_state);
+
+    testing_state.initialized = true;
+    const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
+
+    var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_CLASS, std.mem.asBytes(&class_public_key))};
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+    try p11_object_management.findObjectsFinal(&testing_state, id);
+
+    try test_helpers.expectOperation(&testing_state, id, .none);
+
+    var handles: [1]pkcs.CK_OBJECT_HANDLE = undefined;
+    var count: pkcs.CK_ULONG = 7;
+    try std.testing.expectError(error.OperationNotInitialized, p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count));
+    try std.testing.expectError(error.OperationNotInitialized, p11_object_management.findObjectsFinal(&testing_state, id));
+
+    // A new search can be started and starts from the beginning.
+    try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
+    try p11_object_management.findObjects(&testing_state, id, &handles, handles.len, &count);
+    try std.testing.expectEqual(1, count);
+    try std.testing.expectEqual(test_helpers.public_key_handle, handles[0]);
+}
