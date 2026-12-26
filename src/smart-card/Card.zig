@@ -133,6 +133,9 @@ pub fn readFile(
         if (data.len == 0)
             break;
 
+        if (data.len > length)
+            return error.DeviceError;
+
         list.appendSlice(allocator, data) catch
             return error.HostMemory;
 
