@@ -62,6 +62,7 @@ pub fn SessionState(comptime Card: type) type {
                 .objects = &.{},
                 .operation = .none,
             };
+            errdefer new_session.closeSession(allocator) catch {};
 
             try new_session.loadObjects(allocator);
 

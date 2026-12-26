@@ -368,7 +368,8 @@ pub fn connect(
             else => error.DeviceError,
         };
 
-    const card = Card{ .smart_card = smart_handle };
+    var card = Card{ .smart_card = smart_handle };
+    errdefer card.disconnect() catch {};
 
     try card.initCrypto(allocator);
 
