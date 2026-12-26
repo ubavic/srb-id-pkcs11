@@ -5,6 +5,8 @@ const std = @import("std");
 const atr = @import("atr.zig");
 const Card = @import("Card.zig");
 
+const slot_description_length = 64;
+
 pub var next_reader_id: pkcs.CK_SLOT_ID = 1;
 
 // Only is used to to enable that `C_GetSlotList` returns list
@@ -73,14 +75,20 @@ pub const ReaderState = struct {
         self.*.token_serial_number = token_info.token_serial_number;
     }
 
-    pub fn writeShortName(self: *const ReaderState) [64]u8 {
-        var buffer: [64]u8 = @splat(' ');
+    pub fn writeShortName(self: *const ReaderState) [slot_description_length]u8 {
+        var buffer: [slot_description_length]u8 = @splat(' ');
 
         var open_index = std.mem.findScalar(u8, self.name, '[');
         var close_index = std.mem.findScalar(u8, self.name, ']');
 
         if (open_index == null or close_index == null or open_index.? > close_index.?) {
-            const len = @min(self.name.len, buffer.len - 1);
+            const len = @min(self.name.len, slot_description_length - 1);
+            @memcpy(buffer[0..len], self.name[0..len]);
+            return buffer;
+        }
+
+        if (open_index.? >= slot_description_length - 1) {
+            const len = @min(open_index.?, slot_description_length - 1);
             @memcpy(buffer[0..len], self.name[0..len]);
             return buffer;
         }
@@ -293,7 +301,11 @@ test "reader short name" {
         .{ .name = "[XYZ] reader3", .expected = "reader3" },
         .{ .name = "reader4 ABC - 123 [XYZ] model", .expected = "reader4 ABC - 123 model" },
         .{ .name = "123456789012345678901234567890[23456789]ABCDEFGHIJABCDEFGHIJ321", .expected = "123456789012345678901234567890 ABCDEFGHIJABCDEFGHIJ321" },
-        .{ .name = "123456789012345678901234567890[23456789]ABCDEFGHIJABCDEFGHIJABCDEFGHIJ1234567890", .expected = "123456789012345678901234567890 ABCDEFGHIJABCDEFGHIJABCDEFGHIJ12 " },
+        .{ .name = "123456789012345678901234567890[23456789]ABCDEFGHIJABCDEFGHIJABCDEFGHIJ1234567890", .expected = "123456789012345678901234567890 ABCDEFGHIJABCDEFGHIJABCDEFGHIJ12" },
+        .{ .name = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABC[serial]XYZ", .expected = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABC" },
+        .{ .name = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABC [serial] XYZ", .expected = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABC" },
+        .{ .name = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABCDEFG[serial]XYZ", .expected = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABC" },
+        .{ .name = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABCDEFG [serial] XYZ", .expected = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABC" },
     };
 
     for (test_cases) |tc| {
