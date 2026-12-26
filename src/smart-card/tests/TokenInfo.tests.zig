@@ -2,23 +2,22 @@ const std = @import("std");
 
 const TokenInfo = @import("../TokenInfo.zig");
 
+test "parse invalid token info" {
+    const test_cases = [_][]const u8{
+        &.{},
+        &.{0x10},
+        &@as([47]u8, @splat(0x10)),
+    };
+
+    for (test_cases) |tc|
+        try std.testing.expectError(error.GeneralError, TokenInfo.parse(tc));
+}
+
 test "parse token info" {
     const test_cases = [_]struct {
         data: []const u8,
         expected: TokenInfo,
     }{
-        .{
-            .data = &.{},
-            .expected = TokenInfo{},
-        },
-        .{
-            .data = &.{0x10},
-            .expected = TokenInfo{},
-        },
-        .{
-            .data = &@as([47]u8, @splat(0x10)),
-            .expected = TokenInfo{},
-        },
         .{
             .data = &@as([48]u8, @splat(0x20)),
             .expected = TokenInfo{
@@ -52,7 +51,7 @@ test "parse token info" {
     };
 
     for (test_cases) |tc| {
-        const parsed_token_info = TokenInfo.parse(tc.data);
+        const parsed_token_info = try TokenInfo.parse(tc.data);
         try std.testing.expectEqualSlices(u8, &tc.expected.token_label, &parsed_token_info.token_label);
         try std.testing.expectEqualSlices(u8, &tc.expected.token_serial_number, &parsed_token_info.token_serial_number);
     }

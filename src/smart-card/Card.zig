@@ -153,16 +153,12 @@ pub fn readTokenInfo(
     try initCrypto(self, allocator);
 
     const file_name = [_]u8{ 0x70, 0xf3 };
-    const size = try self.select(allocator, &file_name, 0, 0);
+    const file = try self.readFile(allocator, &file_name);
 
-    if (size == null)
-        return error.GeneralError;
+    defer allocator.free(file.data);
+    defer std.crypto.secureZero(u8, file.data);
 
-    const data = try self.read(allocator, 0, size.?);
-    defer allocator.free(data);
-    defer std.crypto.secureZero(u8, data);
-
-    return TokenInfo.parse(data);
+    return try TokenInfo.parse(file.data);
 }
 
 pub fn disconnect(

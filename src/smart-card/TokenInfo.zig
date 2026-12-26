@@ -5,11 +5,11 @@ const TokenInfo = @This();
 token_label: [32]u8 = @splat(0x20),
 token_serial_number: [16]u8 = @splat(0x20),
 
-pub fn parse(data: []const u8) TokenInfo {
+pub fn parse(data: []const u8) error{GeneralError}!TokenInfo {
     var token_info = TokenInfo{};
 
     if (data.len < 48)
-        return token_info;
+        return error.GeneralError;
 
     @memcpy(&token_info.token_label, data[0..32]);
 
