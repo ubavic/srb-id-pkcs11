@@ -21,14 +21,6 @@ pub const Object = union(enum) {
         };
     }
 
-    pub fn class(self: *const Object) pkcs.CK_OBJECT_CLASS {
-        return switch (self.*) {
-            .certificate => |o| o.class,
-            .private_key => |o| o.class,
-            .public_key => |o| o.class,
-        };
-    }
-
     pub fn fileName(self: *const Object) [2]u8 {
         return switch (self.*) {
             .certificate => |o| o.file_name,

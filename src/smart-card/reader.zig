@@ -185,27 +185,6 @@ fn resetStates() void {
     }
 }
 
-fn parseMultiString(allocator: std.mem.Allocator, input: [*:0]const u8) std.mem.Allocator.Error![][:0]const u8 {
-    var list = std.ArrayList([:0]const u8){};
-    errdefer list.deinit(allocator);
-
-    var i: usize = 0;
-    while (true) {
-        const start = input + i;
-        const len = std.mem.len(start);
-
-        if (len == 0)
-            break;
-
-        const slice = input[i .. i + len :0];
-        try list.append(allocator, slice);
-
-        i += len + 1;
-    }
-
-    return try list.toOwnedSlice(allocator);
-}
-
 pub fn setUserType(io: std.Io, slot_id: pkcs.CK_SLOT_ID, user_type: UserType) void {
     lock.lockUncancelable(io);
     defer lock.unlock(io);
