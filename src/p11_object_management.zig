@@ -189,9 +189,8 @@ pub fn findObjectsInit(
         return error.ArgumentsBad;
 
     var search_template: []Attribute = &.{};
-    if (count > 0) {
+    if (count > 0)
         search_template = try Attribute.parseAttributes(current_session.allocator, template.?[0..count]);
-    }
 
     current_session.operation = operation.Operation{
         .search = operation.Search{

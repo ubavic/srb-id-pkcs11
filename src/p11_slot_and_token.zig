@@ -235,9 +235,8 @@ pub fn getMechanismList(
         if (count.?.* < mechanisms.len)
             return error.BufferTooSmall;
 
-        for (mechanisms, 0..) |m, i| {
+        for (mechanisms, 0..) |m, i|
             mechanism_list.?[i] = m;
-        }
     }
 
     count.?.* = mechanisms.len;
