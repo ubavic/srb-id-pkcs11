@@ -29,7 +29,12 @@ pub fn build(b: *std.Build) void {
         .use_llvm = true,
     });
 
-    b.installArtifact(lib);
+    b.getInstallStep().dependOn(
+        &b.addInstallArtifact(
+            lib,
+            .{ .dylib_symlinks = false },
+        ).step,
+    );
 
     const lib_test_run = b.addRunArtifact(lib_test);
     lib_test_run.setCwd(b.path("."));
