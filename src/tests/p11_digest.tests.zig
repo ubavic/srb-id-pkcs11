@@ -70,7 +70,7 @@ test "digest fails on multipart operation" {
 
     const result = p11_digest.digest(&testing_state, id, (&data).ptr, (&data).len, (&buff).ptr, &size);
     try std.testing.expectError(error.FunctionCanceled, result);
-    const new_session = testing_state.sessions.sessions.getPtr(id) orelse unreachable;
+    const new_session = testing_state.session_repository.sessions.getPtr(id) orelse unreachable;
     try std.testing.expectEqual(.none, new_session.operation);
 }
 
@@ -80,7 +80,7 @@ test "digest bad arguments" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSession(&testing_state);
-    const new_session = testing_state.sessions.sessions.getPtr(id) orelse unreachable;
+    const new_session = testing_state.session_repository.sessions.getPtr(id) orelse unreachable;
 
     var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256 };
     var data: [2]u8 = .{ 0x01, 0x02 };
@@ -123,7 +123,7 @@ test "digest" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSession(&testing_state);
-    const new_session = testing_state.sessions.sessions.getPtr(id) orelse unreachable;
+    const new_session = testing_state.session_repository.sessions.getPtr(id) orelse unreachable;
 
     var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256 };
     try p11_digest.digestInit(&testing_state, id, &mechanism);
@@ -183,7 +183,7 @@ test "digestUpdate invalid part" {
     const result = p11_digest.digestUpdate(&testing_state, id, null, 0);
     try std.testing.expectError(error.ArgumentsBad, result);
 
-    const new_session = testing_state.sessions.sessions.getPtr(id) orelse unreachable;
+    const new_session = testing_state.session_repository.sessions.getPtr(id) orelse unreachable;
     try std.testing.expectEqual(.none, new_session.operation);
 }
 
@@ -222,7 +222,7 @@ test "digestFinal bad arguments" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSession(&testing_state);
-    const new_session = testing_state.sessions.sessions.getPtr(id) orelse unreachable;
+    const new_session = testing_state.session_repository.sessions.getPtr(id) orelse unreachable;
 
     var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256 };
     try p11_digest.digestInit(&testing_state, id, &mechanism);
@@ -264,7 +264,7 @@ test "digestFinal" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSession(&testing_state);
-    const new_session = testing_state.sessions.sessions.getPtr(id) orelse unreachable;
+    const new_session = testing_state.session_repository.sessions.getPtr(id) orelse unreachable;
 
     var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256 };
     try p11_digest.digestInit(&testing_state, id, &mechanism);

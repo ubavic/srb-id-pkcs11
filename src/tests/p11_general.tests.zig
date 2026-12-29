@@ -226,7 +226,7 @@ test "initialize after finalize resets readers" {
     try std.testing.expect(!state.reader_repository.scanned);
     try std.testing.expectEqual(1, state.reader_repository.next_reader_id);
     try std.testing.expectEqual(0, state.reader_repository.reader_states.count());
-    try std.testing.expectEqual(0, state.sessions.sessions.count());
+    try std.testing.expectEqual(0, state.session_repository.sessions.count());
 
     try p11_general.finalize(&state, null);
     try std.testing.expect(!state.initialized);

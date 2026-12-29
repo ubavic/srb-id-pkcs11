@@ -25,7 +25,7 @@ pub fn signInit(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
 
     if (mechanism == null)
         return error.ArgumentsBad;
@@ -80,7 +80,7 @@ pub fn sign(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
     const current_operation = try current_session.assertOperation(.sign);
 
     if (current_operation.multipart_operation) {
@@ -153,7 +153,7 @@ pub fn signUpdate(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
     const current_operation = try current_session.assertOperation(.sign);
 
     if (part == null) {
@@ -191,7 +191,7 @@ pub fn signFinal(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
     const current_operation = try current_session.assertOperation(.sign);
 
     if (signature_len == null) {

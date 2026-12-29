@@ -35,7 +35,7 @@ test "openSession parallel session not supported" {
     var session_handle: pkcs.CK_SESSION_HANDLE = 0;
     const result = p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_RW_SESSION, null, null, &session_handle);
     try std.testing.expectError(error.SessionParallelNotSupported, result);
-    try std.testing.expectEqual(0, testing_state.sessions.sessions.count());
+    try std.testing.expectEqual(0, testing_state.session_repository.sessions.count());
 }
 
 test "openSession bad arguments" {
@@ -47,7 +47,7 @@ test "openSession bad arguments" {
 
     const result = p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_SERIAL_SESSION, null, null, null);
     try std.testing.expectError(error.ArgumentsBad, result);
-    try std.testing.expectEqual(0, testing_state.sessions.sessions.count());
+    try std.testing.expectEqual(0, testing_state.session_repository.sessions.count());
 }
 
 test "openSession invalid slot" {
@@ -59,7 +59,7 @@ test "openSession invalid slot" {
     var session_handle: pkcs.CK_SESSION_HANDLE = 0;
     const result = p11_session.openSession(&testing_state, 42, pkcs.CKF_SERIAL_SESSION, null, null, &session_handle);
     try std.testing.expectError(error.SlotIdInvalid, result);
-    try std.testing.expectEqual(0, testing_state.sessions.sessions.count());
+    try std.testing.expectEqual(0, testing_state.session_repository.sessions.count());
 }
 
 test "openSession token state" {
@@ -77,7 +77,7 @@ test "openSession token state" {
     const result2 = p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_SERIAL_SESSION, null, null, &session_handle);
     try std.testing.expectError(error.TokenNotRecognized, result2);
 
-    try std.testing.expectEqual(0, testing_state.sessions.sessions.count());
+    try std.testing.expectEqual(0, testing_state.session_repository.sessions.count());
 }
 
 test "openSession" {
@@ -94,7 +94,7 @@ test "openSession" {
     try p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_SERIAL_SESSION | pkcs.CKF_RW_SESSION, null, null, &rw_handle);
 
     try std.testing.expect(ro_handle != rw_handle);
-    try std.testing.expectEqual(2, testing_state.sessions.sessions.count());
+    try std.testing.expectEqual(2, testing_state.session_repository.sessions.count());
 
     const ro_session = test_helpers.getSession(&testing_state, ro_handle);
     try std.testing.expectEqual(test_helpers.slot_id, ro_session.reader_id);
@@ -135,7 +135,7 @@ test "closeSession" {
 
     try p11_session.closeSession(&testing_state, id);
     try std.testing.expectEqual(1, disconnects);
-    try std.testing.expectEqual(0, testing_state.sessions.sessions.count());
+    try std.testing.expectEqual(0, testing_state.session_repository.sessions.count());
 
     const result = p11_session.closeSession(&testing_state, id);
     try std.testing.expectError(error.SessionHandleInvalid, result);
@@ -155,7 +155,7 @@ test "closeSession frees objects" {
 
         // The testing allocator reports a leak if any object memory stays allocated
         try p11_session.closeSession(&testing_state, id);
-        try std.testing.expectEqual(0, testing_state.sessions.sessions.count());
+        try std.testing.expectEqual(0, testing_state.session_repository.sessions.count());
     }
 }
 
@@ -177,7 +177,7 @@ test "closeSession frees active operation" {
         try p11_sign.signUpdate(&testing_state, id, &data, data.len);
 
         try p11_session.closeSession(&testing_state, id);
-        try std.testing.expectEqual(0, testing_state.sessions.sessions.count());
+        try std.testing.expectEqual(0, testing_state.session_repository.sessions.count());
     }
 }
 
@@ -221,10 +221,10 @@ test "closeAllSessions closes only sessions of the slot" {
 
         try p11_session.closeAllSessions(&testing_state, test_helpers.slot_id);
         try std.testing.expectEqual(2, disconnects);
-        try std.testing.expectEqual(1, testing_state.sessions.sessions.count());
-        try std.testing.expect(!testing_state.sessions.sessions.contains(id1));
-        try std.testing.expect(!testing_state.sessions.sessions.contains(id2));
-        try std.testing.expect(testing_state.sessions.sessions.contains(other_id));
+        try std.testing.expectEqual(1, testing_state.session_repository.sessions.count());
+        try std.testing.expect(!testing_state.session_repository.sessions.contains(id1));
+        try std.testing.expect(!testing_state.session_repository.sessions.contains(id2));
+        try std.testing.expect(testing_state.session_repository.sessions.contains(other_id));
     }
 }
 

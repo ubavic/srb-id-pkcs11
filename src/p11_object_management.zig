@@ -56,7 +56,7 @@ pub fn getObjectSize(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
 
     if (size == null)
         return error.ArgumentsBad;
@@ -92,7 +92,7 @@ pub fn getAttributeValue(
     var has_attribute_type_invalid = false;
     var has_small_buffer = false;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
 
     if (template == null)
         return error.ArgumentsBad;
@@ -180,7 +180,7 @@ pub fn findObjectsInit(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
 
     try current_session.assertNoOperation();
 
@@ -221,7 +221,7 @@ pub fn findObjects(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
     const current_operation = try current_session.assertOperation(.search);
 
     if (object_handles == null)
@@ -250,7 +250,7 @@ pub fn findObjectsFinal(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
 
     _ = try current_session.assertOperation(.search);
 

@@ -42,7 +42,7 @@ pub fn initialize(
         return error.FunctionFailed;
 
     state.reader_repository = .init(state.allocator);
-    state.sessions = try @TypeOf(state.sessions).init(state.allocator);
+    state.session_repository = try @TypeOf(state.session_repository).init(state.allocator);
 
     state.initialized = true;
 }

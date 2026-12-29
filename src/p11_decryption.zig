@@ -27,7 +27,7 @@ pub fn decryptInit(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
     try current_session.assertNoOperation();
 
     const found_object = current_session.getObject(state.io, key) catch
@@ -77,7 +77,7 @@ pub fn decrypt(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
 
     const current_operation = try current_session.assertOperation(.decrypt);
 
@@ -156,7 +156,7 @@ pub fn decryptUpdate(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
     const current_operation = try current_session.assertOperation(.decrypt);
 
     if (part_len == null) {
@@ -212,7 +212,7 @@ pub fn decryptFinal(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, true);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, true);
     const current_operation = try current_session.assertOperation(.decrypt);
 
     if (last_part_len == null) {

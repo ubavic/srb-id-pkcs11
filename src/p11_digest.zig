@@ -22,7 +22,7 @@ pub fn digestInit(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
     try current_session.assertNoOperation();
 
     const digest_operation = try operation.Digest.init(mechanism);
@@ -53,7 +53,7 @@ pub fn digest(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
     const current_operation = try current_session.assertOperation(.digest);
 
     if (current_operation.multipart_operation) {
@@ -107,7 +107,7 @@ pub fn digestUpdate(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
     const current_operation = try current_session.assertOperation(.digest);
 
     if (part == null) {
@@ -150,7 +150,7 @@ pub fn digestFinal(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
     var current_operation = try current_session.assertOperation(.digest);
 
     if (data_digest_len == null) {

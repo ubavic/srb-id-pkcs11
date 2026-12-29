@@ -11,16 +11,16 @@ pub fn ModuleState(comptime Card: type) type {
         lock: std.Io.RwLock = std.Io.RwLock.init,
         io: std.Io = std.Io.Threaded.global_single_threaded.io(),
         smart_card_client: pcsc.Client = undefined,
-        sessions: SessionRepository(Card) = undefined,
+        session_repository: SessionRepository(Card) = undefined,
         reader_repository: ReaderRepository = undefined,
 
         // Does not release smart card client!
         pub fn deinit(self: *@This()) void {
-            var it = self.sessions.sessions.valueIterator();
+            var it = self.session_repository.sessions.valueIterator();
             while (it.next()) |session|
                 session.closeSession() catch {};
 
-            self.sessions.sessions.deinit();
+            self.session_repository.sessions.deinit();
             self.reader_repository.deinit(self.io);
             self.initialized = false;
         }

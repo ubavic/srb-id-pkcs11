@@ -19,7 +19,7 @@ pub fn seedRandom(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    _ = try state.sessions.getSession(state.io, session_handle, false);
+    _ = try state.session_repository.getSession(state.io, session_handle, false);
 
     return error.RandomSeedNotSupported;
 }
@@ -50,7 +50,7 @@ pub fn generateRandom(
     var response_buffer: [max_length + 2]u8 = undefined;
     defer std.crypto.secureZero(u8, &response_buffer);
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
 
     if (random_data == null)
         return error.ArgumentsBad;

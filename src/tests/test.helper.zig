@@ -40,7 +40,7 @@ pub fn newTestingState(comptime Card: type) ModuleState(Card) {
         .allocator = allocator,
         .io = std.testing.io,
         .smart_card_client = undefined,
-        .sessions = try .init(allocator),
+        .session_repository = try .init(allocator),
         .reader_repository = .init(allocator),
     };
 }
@@ -93,11 +93,11 @@ pub fn addNewSessionWithCard(state: anytype, card: anytype, key_pair: *const Key
 }
 
 fn addSession(state: anytype, card: anytype, objects: []object.Object) !c_ulong {
-    state.sessions.next_session_id += 1;
-    try state.sessions.sessions.put(state.sessions.next_session_id, .{
+    state.session_repository.next_session_id += 1;
+    try state.session_repository.sessions.put(state.session_repository.next_session_id, .{
         .allocator = std.testing.allocator,
         .card = card,
-        .id = state.sessions.next_session_id,
+        .id = state.session_repository.next_session_id,
         .objects = objects,
         .operation = .none,
         .reader_id = slot_id,
@@ -106,11 +106,11 @@ fn addSession(state: anytype, card: anytype, objects: []object.Object) !c_ulong 
         .reader_repository = &state.reader_repository,
     });
 
-    return state.sessions.next_session_id;
+    return state.session_repository.next_session_id;
 }
 
-pub fn getSession(state: anytype, session_handle: c_ulong) @TypeOf(state.sessions.sessions.getPtr(session_handle).?) {
-    return state.sessions.sessions.getPtr(session_handle) orelse
+pub fn getSession(state: anytype, session_handle: c_ulong) @TypeOf(state.session_repository.sessions.getPtr(session_handle).?) {
+    return state.session_repository.sessions.getPtr(session_handle) orelse
         @panic("session does not exist");
 }
 

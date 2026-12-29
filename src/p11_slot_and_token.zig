@@ -124,7 +124,7 @@ pub fn getTokenInfo(
 
     var session_count: usize = 0;
     var rw_session_count: usize = 0;
-    try state.sessions.countSessions(state.io, slot_id, &session_count, &rw_session_count);
+    try state.session_repository.countSessions(state.io, slot_id, &session_count, &rw_session_count);
     token_info.?.ulSessionCount = @intCast(session_count);
     token_info.?.ulRwSessionCount = @intCast(rw_session_count);
 
@@ -322,7 +322,7 @@ pub fn setPIN(
     state.lock.lockSharedUncancelable(state.io);
     defer state.lock.unlockShared(state.io);
 
-    const current_session = try state.sessions.getSession(state.io, session_handle, false);
+    const current_session = try state.session_repository.getSession(state.io, session_handle, false);
 
     if (!current_session.write_enabled)
         return error.SessionReadOnly;
