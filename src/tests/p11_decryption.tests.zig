@@ -66,7 +66,7 @@ test "decryptInit bad mechanism" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     const result1 = p11_decryption.decryptInit(&testing_state, id, null, test_helpers.private_key_handle);
     try std.testing.expectError(error.ArgumentsBad, result1);
@@ -87,7 +87,7 @@ test "decryptInit invalid key handle" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
 
@@ -110,7 +110,7 @@ test "decryptInit key function not permitted" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         const session = test_helpers.getSession(&testing_state, id);
         const private_key = try session.getObject(testing_state.io, test_helpers.private_key_handle);
@@ -133,7 +133,7 @@ test "decryptInit operation active" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -161,7 +161,7 @@ test "decrypt operation not initialized" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     const result = p11_decryption.decrypt(&testing_state, id, null, 0, null, null);
     try std.testing.expectError(error.OperationNotInitialized, result);
@@ -177,7 +177,7 @@ test "decrypt data size query keeps operation" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -209,7 +209,7 @@ test "decrypt buffer too small returns required length" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const message: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -243,7 +243,7 @@ test "decrypt bad arguments" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const encrypted_buffer: [KeyPair.max_size]u8 = @splat(0x01);
@@ -275,7 +275,7 @@ test "decrypt fails on multipart operation" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -304,7 +304,7 @@ test "decrypt encrypted data length range" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -331,7 +331,7 @@ test "decrypt invalid padding" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         // PKCS#1 v1.5 block without the zero byte separating padding from the message
         var raw_mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_X_509 };
@@ -362,7 +362,7 @@ test "decrypt" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const message: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -393,7 +393,7 @@ test "decrypt card failure" {
         testing_state.initialized = true;
         const card = Card.init(.{ .key_pair = &key_pair }, .{ .fail_index = 0, .err = error.DeviceRemoved });
         const id = try test_helpers.addNewSessionWithCard(&testing_state, card, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const message: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -424,7 +424,7 @@ test "decrypt card failure after successful decryption" {
         testing_state.initialized = true;
         const card = Card.init(.{ .key_pair = &key_pair }, .{ .fail_index = 1 });
         const id = try test_helpers.addNewSessionWithCard(&testing_state, card, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const message: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -465,7 +465,7 @@ test "decryptUpdate operation not initialized" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         const result = p11_decryption.decryptUpdate(&testing_state, id, null, 0, null, null);
         try std.testing.expectError(error.OperationNotInitialized, result);
@@ -482,7 +482,7 @@ test "decryptUpdate bad arguments" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const encrypted_part: [64]u8 = @splat(0x01);
@@ -511,7 +511,7 @@ test "decryptUpdate produces no output" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -549,7 +549,7 @@ test "decryptFinal bad arguments" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -571,7 +571,7 @@ test "decryptFinal data size query keeps operation" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -600,7 +600,7 @@ test "decryptFinal buffer too small returns required length" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const message: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -637,7 +637,7 @@ test "decryptFinal" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const message: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -673,7 +673,7 @@ test "decryptFinal card failure" {
         testing_state.initialized = true;
         const card = Card.init(.{ .key_pair = &key_pair }, .{ .fail_index = 0, .err = error.GeneralError });
         const id = try test_helpers.addNewSessionWithCard(&testing_state, card, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         const message: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };

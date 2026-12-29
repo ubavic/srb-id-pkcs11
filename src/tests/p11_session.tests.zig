@@ -30,7 +30,7 @@ test "openSession parallel session not supported" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
 
     var session_handle: pkcs.CK_SESSION_HANDLE = 0;
     const result = p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_RW_SESSION, null, null, &session_handle);
@@ -43,7 +43,7 @@ test "openSession bad arguments" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
 
     const result = p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_SERIAL_SESSION, null, null, null);
     try std.testing.expectError(error.ArgumentsBad, result);
@@ -69,11 +69,11 @@ test "openSession token state" {
     testing_state.initialized = true;
     var session_handle: pkcs.CK_SESSION_HANDLE = 0;
 
-    try test_helpers.addReader(.{ .card_present = false });
+    try test_helpers.addReader(&testing_state.reader_repository, .{ .card_present = false });
     const result1 = p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_SERIAL_SESSION, null, null, &session_handle);
     try std.testing.expectError(error.TokenNoPresent, result1);
 
-    try test_helpers.addReader(.{ .recognized = false });
+    try test_helpers.addReader(&testing_state.reader_repository, .{ .recognized = false });
     const result2 = p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_SERIAL_SESSION, null, null, &session_handle);
     try std.testing.expectError(error.TokenNotRecognized, result2);
 
@@ -85,7 +85,7 @@ test "openSession" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
 
     var ro_handle: pkcs.CK_SESSION_HANDLE = 0;
     try p11_session.openSession(&testing_state, test_helpers.slot_id, pkcs.CKF_SERIAL_SESSION, null, null, &ro_handle);
@@ -169,7 +169,7 @@ test "closeSession frees active operation" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -209,8 +209,8 @@ test "closeAllSessions closes only sessions of the slot" {
 
         testing_state.initialized = true;
         const other_slot_id = test_helpers.slot_id + 1;
-        try test_helpers.addReader(.{});
-        try test_helpers.addReader(.{ .slot_id = other_slot_id });
+        try test_helpers.addReader(&testing_state.reader_repository, .{});
+        try test_helpers.addReader(&testing_state.reader_repository, .{ .slot_id = other_slot_id });
 
         var disconnects: usize = 0;
         const card = HealthyCard{ .key_pair = &key_pair, .disconnects = &disconnects };
@@ -277,7 +277,7 @@ test "getSessionInfo session states" {
         defer test_helpers.deinitTestingState(&testing_state);
 
         testing_state.initialized = true;
-        try test_helpers.addReader(.{ .user_type = case.user_type });
+        try test_helpers.addReader(&testing_state.reader_repository, .{ .user_type = case.user_type });
         const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
         test_helpers.getSession(&testing_state, id).write_enabled = case.write_enabled;
 
@@ -323,7 +323,7 @@ test "login user type invalid" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
     const result1 = p11_session.login(&testing_state, id, pkcs.CKU_SO, pin, pin.len);
@@ -332,7 +332,7 @@ test "login user type invalid" {
     const result2 = p11_session.login(&testing_state, id, pkcs.CKU_CONTEXT_SPECIFIC, pin, pin.len);
     try std.testing.expectError(error.UserTypeInvalid, result2);
 
-    try std.testing.expectEqual(.None, reader.getUserType(testing_state.io, test_helpers.slot_id));
+    try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
 }
 
 test "login bad arguments" {
@@ -340,12 +340,12 @@ test "login bad arguments" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
     const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, null, pin.len);
     try std.testing.expectError(error.ArgumentsBad, result);
-    try std.testing.expectEqual(.None, reader.getUserType(testing_state.io, test_helpers.slot_id));
+    try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
 }
 
 test "login invalid pin" {
@@ -353,7 +353,7 @@ test "login invalid pin" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
     const invalid_pins = [_][]const u8{ "123", "123456789", "12a4" };
@@ -362,7 +362,7 @@ test "login invalid pin" {
         try std.testing.expectError(error.PinIncorrect, result);
     }
 
-    try std.testing.expectEqual(.None, reader.getUserType(testing_state.io, test_helpers.slot_id));
+    try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
 }
 
 test "login user already logged in" {
@@ -370,7 +370,7 @@ test "login user already logged in" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{ .user_type = .User });
+    try test_helpers.addReader(&testing_state.reader_repository, .{ .user_type = .User });
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
     const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, pin, pin.len);
@@ -382,13 +382,13 @@ test "login" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
     const other_id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
     try startDigest(&testing_state, id);
 
     try p11_session.login(&testing_state, id, pkcs.CKU_USER, pin, pin.len);
-    try std.testing.expectEqual(.User, reader.getUserType(testing_state.io, test_helpers.slot_id));
+    try std.testing.expectEqual(.User, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
     try test_helpers.expectOperation(&testing_state, id, .none);
 
     // Login state is shared by all sessions of the token
@@ -404,13 +404,13 @@ test "login card failure" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, Card.init(.{}, .{ .fail_index = 0, .err = error.DeviceRemoved }));
 
     const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, pin, pin.len);
     try std.testing.expectError(error.DeviceRemoved, result);
     try std.testing.expect(test_helpers.getSession(&testing_state, id).card.has_induced_failure);
-    try std.testing.expectEqual(.None, reader.getUserType(testing_state.io, test_helpers.slot_id));
+    try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
 }
 
 test "logout cryptoki initialization" {
@@ -436,7 +436,7 @@ test "logout user not logged in" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{});
+    try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
     const result = p11_session.logout(&testing_state, id);
@@ -448,11 +448,11 @@ test "logout" {
     defer test_helpers.deinitTestingState(&testing_state);
 
     testing_state.initialized = true;
-    try test_helpers.addReader(.{ .user_type = .User });
+    try test_helpers.addReader(&testing_state.reader_repository, .{ .user_type = .User });
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
     try startDigest(&testing_state, id);
 
     try p11_session.logout(&testing_state, id);
-    try std.testing.expectEqual(.None, reader.getUserType(testing_state.io, test_helpers.slot_id));
+    try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
     try test_helpers.expectOperation(&testing_state, id, .none);
 }

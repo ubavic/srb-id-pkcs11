@@ -54,7 +54,7 @@ test "signInit bad mechanism" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         const result1 = p11_sign.signInit(&testing_state, id, null, test_helpers.private_key_handle);
         try std.testing.expectError(error.ArgumentsBad, result1);
@@ -77,7 +77,7 @@ test "signInit invalid key handle" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
 
@@ -101,7 +101,7 @@ test "signInit key function not permitted" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         const session = test_helpers.getSession(&testing_state, id);
         const private_key = try session.getObject(testing_state.io, test_helpers.private_key_handle);
@@ -124,7 +124,7 @@ test "signInit operation active" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -153,7 +153,7 @@ test "sign operation not initialized" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         const result = p11_sign.sign(&testing_state, id, null, 0, null, null);
         try std.testing.expectError(error.OperationNotInitialized, result);
@@ -170,7 +170,7 @@ test "sign signature size query keeps operation" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -201,7 +201,7 @@ test "sign buffer too small returns required length" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -234,7 +234,7 @@ test "sign bad arguments" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         var data: [2]u8 = .{ 0x01, 0x02 };
@@ -265,7 +265,7 @@ test "sign fails on multipart operation" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -291,7 +291,7 @@ test "sign" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -323,7 +323,7 @@ test "sign card failure" {
         testing_state.initialized = true;
         const card = Card.init(.{ .key_pair = &key_pair }, .{ .fail_index = 0, .err = error.DeviceRemoved });
         const id = try test_helpers.addNewSessionWithCard(&testing_state, card, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -357,7 +357,7 @@ test "signUpdate operation not initialized" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         const result = p11_sign.signUpdate(&testing_state, id, null, 0);
         try std.testing.expectError(error.OperationNotInitialized, result);
@@ -374,7 +374,7 @@ test "signUpdate invalid part" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -403,7 +403,7 @@ test "signFinal bad arguments" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -425,7 +425,7 @@ test "signFinal signature size query keeps operation" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -454,7 +454,7 @@ test "signFinal buffer too small returns required length" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -489,7 +489,7 @@ test "signFinal" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
@@ -522,7 +522,7 @@ test "signFinal card failure" {
         testing_state.initialized = true;
         const card = Card.init(.{ .key_pair = &key_pair }, .{ .fail_index = 0 });
         const id = try test_helpers.addNewSessionWithCard(&testing_state, card, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         try p11_sign.signInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);

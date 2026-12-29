@@ -2,7 +2,6 @@ const pcsc = @import("pcsc");
 const pkcs = @import("pkcs");
 const std = @import("std");
 
-const reader = @import("smart-card/reader.zig");
 const version = @import("options").version;
 
 pub fn initialize(
@@ -17,10 +16,6 @@ pub fn initialize(
     if (!state.lock.tryLock(state.io))
         return error.FunctionFailed;
     defer state.lock.unlock(state.io);
-
-    if (!reader.lock.tryLock(state.io))
-        return error.FunctionFailed;
-    defer reader.lock.unlock(state.io);
 
     if (state.initialized)
         return error.CryptokiAlreadyInitialized;
@@ -46,7 +41,7 @@ pub fn initialize(
     state.smart_card_client = pcsc.Client.init(.USER) catch
         return error.FunctionFailed;
 
-    reader.reader_states = std.AutoHashMap(pkcs.CK_SLOT_ID, reader.ReaderState).init(state.allocator);
+    state.reader_repository = .init(state.allocator);
     state.sessions = try @TypeOf(state.sessions).init(state.allocator);
 
     state.initialized = true;
@@ -70,17 +65,12 @@ pub fn finalize(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    if (!reader.lock.tryLock(state.io))
-        return error.FunctionFailed;
-    defer reader.lock.unlock(state.io);
-
-    var iterator = reader.reader_states.iterator();
+    var iterator = state.reader_repository.reader_states.iterator();
     while (iterator.next()) |entry|
         state.sessions.closeAllSessions(state.allocator, state.io, entry.key_ptr.*) catch {};
 
     state.sessions.sessions.deinit();
-
-    reader.deinit(state.allocator);
+    state.reader_repository.deinit(state.io);
 
     state.smart_card_client.deinit() catch {};
 

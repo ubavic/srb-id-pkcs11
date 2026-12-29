@@ -2,8 +2,8 @@ const pcsc = @import("pcsc");
 const pkcs = @import("pkcs");
 const std = @import("std");
 
-const reader = @import("../smart-card/reader.zig");
 const Session = @import("Session.zig").Session;
+const ReaderRepository = @import("../smart-card/ReaderRepository.zig");
 
 pub fn SessionState(comptime Card: type) type {
     return struct {
@@ -27,6 +27,7 @@ pub fn SessionState(comptime Card: type) type {
             state: *Self,
             allocator: std.mem.Allocator,
             io: std.Io,
+            reader_repository: *ReaderRepository,
             smart_card_client: *pcsc.Client,
             slot_id: pkcs.CK_SESSION_HANDLE,
             write_enabled: bool,
@@ -38,8 +39,7 @@ pub fn SessionState(comptime Card: type) type {
             const session_id: pkcs.CK_SESSION_HANDLE = state.next_session_id;
             state.next_session_id += 1;
 
-            const reader_state = reader.reader_states.get(slot_id) orelse
-                return error.SlotIdInvalid;
+            const reader_state = try reader_repository.get(io, slot_id);
 
             if (!reader_state.card_present)
                 return error.TokenNoPresent;
@@ -61,6 +61,7 @@ pub fn SessionState(comptime Card: type) type {
                 .allocator = allocator,
                 .objects = &.{},
                 .operation = .none,
+                .reader_repository = reader_repository,
             };
             errdefer new_session.closeSession(allocator) catch {};
 

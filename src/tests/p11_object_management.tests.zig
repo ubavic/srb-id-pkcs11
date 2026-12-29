@@ -86,7 +86,7 @@ test "getObjectSize" {
     try p11_object_management.getObjectSize(&testing_state, id, test_helpers.public_key_handle, &size);
     try std.testing.expectEqual(test_helpers.public_key_size, size);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     try p11_object_management.getObjectSize(&testing_state, id, test_helpers.private_key_handle, &size);
     try std.testing.expectEqual(test_helpers.private_key_size, size);
@@ -362,7 +362,7 @@ test "getAttributeValue private key" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var class_buffer: [@sizeOf(pkcs.CK_ULONG)]u8 = undefined;
     var modulus_buffer: [KeyPair.max_size]u8 = undefined;
@@ -656,7 +656,7 @@ test "findObjects empty template when logged in" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
 
@@ -681,7 +681,7 @@ test "findObjects by class" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
     var count: pkcs.CK_ULONG = 0;
@@ -735,7 +735,7 @@ test "findObjects by modulus" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_MODULUS, key_pair.modulus)};
     try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
@@ -762,7 +762,7 @@ test "findObjects does not match different modulus" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var modulus = try std.testing.allocator.dupe(u8, key_pair.modulus);
     defer std.testing.allocator.free(modulus);
@@ -788,7 +788,7 @@ test "findObjects template must match every attribute" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var handles: [4]pkcs.CK_OBJECT_HANDLE = undefined;
     var count: pkcs.CK_ULONG = 0;
@@ -829,7 +829,7 @@ test "findObjects unknown attribute matches nothing" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var template = [_]pkcs.CK_ATTRIBUTE{searchAttribute(pkcs.CKA_VENDOR_DEFINED + 1, &.{ 0x01, 0x02 })};
     try p11_object_management.findObjectsInit(&testing_state, id, &template, template.len);
@@ -851,7 +851,7 @@ test "findObjects in batches" {
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
 
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     try p11_object_management.findObjectsInit(&testing_state, id, null, 0);
 

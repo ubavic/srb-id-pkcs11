@@ -74,7 +74,7 @@ test "encryptInit invalid key handle" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
 
@@ -207,7 +207,7 @@ test "encrypt buffer too small returns required length" {
         try std.testing.expectEqual(key_pair.size(), encrypted_data_len);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
         try expectDecryptsTo(&testing_state, id, &mechanism, encrypted_data[0..encrypted_data_len], &data);
     }
 }
@@ -320,7 +320,7 @@ test "encrypt" {
         try std.testing.expectEqual(key_pair.size(), encrypted_data_len);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
         try expectDecryptsTo(&testing_state, id, &mechanism, encrypted_data[0..encrypted_data_len], &data);
     }
 }
@@ -493,7 +493,7 @@ test "encryptFinal buffer too small returns required length" {
         try std.testing.expectEqual(key_pair.size(), encrypted_data_len);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
         try expectDecryptsTo(&testing_state, id, &mechanism, encrypted_data[0..encrypted_data_len], &data);
     }
 }
@@ -528,7 +528,7 @@ test "encryptFinal" {
         try std.testing.expectEqual(key_pair.size(), encrypted_data_len);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
         try expectDecryptsTo(&testing_state, id, &mechanism, encrypted_data[0..encrypted_data_len], data);
     }
 }

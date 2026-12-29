@@ -2,7 +2,6 @@ const pkcs = @import("pkcs");
 const std = @import("std");
 
 const PaddedPin = @import("smart-card/PaddedPin.zig");
-const reader = @import("smart-card/reader.zig");
 
 pub fn getSlotList(
     state: anytype,
@@ -25,37 +24,21 @@ pub fn getSlotList(
     if (slot_count == null)
         return error.ArgumentsBad;
 
+    if (slot_list == null or !state.reader_repository.scanned)
+        try state.reader_repository.refreshStatuses(state.io, &state.smart_card_client);
+
     const only_with_token = token_present == pkcs.CK_TRUE;
+    const slots = try state.reader_repository.listSlots(state.io, only_with_token);
 
-    reader.lock.lockUncancelable(state.io);
-    defer reader.lock.unlock(state.io);
-
-    if (slot_list == null or !reader.scanned)
-        try reader.refreshStatuses(state.allocator, &state.smart_card_client);
-
-    var count: usize = 0;
-    var iter = reader.reader_states.iterator();
-    while (iter.next()) |entry| {
-        if (entry.value_ptr.*.active and (!only_with_token or entry.value_ptr.*.card_present))
-            count += 1;
-    }
-
-    defer slot_count.?.* = @intCast(count);
+    defer slot_count.?.* = @intCast(slots.count);
 
     if (slot_list == null)
         return;
 
-    if (slot_count.?.* < count)
+    if (slot_count.?.* < slots.count)
         return error.BufferTooSmall;
 
-    var i: usize = 0;
-    iter = reader.reader_states.iterator();
-    while (iter.next()) |entry| {
-        if (entry.value_ptr.*.active and (!only_with_token or entry.value_ptr.*.card_present)) {
-            slot_list.?[i] = entry.key_ptr.*;
-            i += 1;
-        }
-    }
+    @memcpy(slot_list.?, slots.elements[0..slots.count]);
 }
 
 pub fn getSlotInfo(
@@ -78,19 +61,10 @@ pub fn getSlotInfo(
     if (slot_info == null)
         return error.ArgumentsBad;
 
-    reader.lock.lockUncancelable(state.io);
-    defer reader.lock.unlock(state.io);
-
-    var reader_state = reader.reader_states.getPtr(slot_ID) orelse
-        return error.SlotIdInvalid;
-
-    if (!reader_state.active)
-        return error.SlotIdInvalid;
+    const reader_state = try state.reader_repository.refresh(state.io, slot_ID, &state.smart_card_client);
 
     @memcpy(&slot_info.?.slotDescription, &reader_state.writeShortName());
     @memset(&slot_info.?.manufacturerID, ' ');
-
-    try reader_state.refreshCardPresent(state.allocator, &state.smart_card_client);
 
     slot_info.?.flags = pkcs.CKF_HW_SLOT | pkcs.CKF_REMOVABLE_DEVICE;
     if (reader_state.card_present)
@@ -124,16 +98,7 @@ pub fn getTokenInfo(
     if (token_info == null)
         return error.ArgumentsBad;
 
-    reader.lock.lockUncancelable(state.io);
-    defer reader.lock.unlock(state.io);
-
-    var reader_state = reader.reader_states.getPtr(slot_id) orelse
-        return error.SlotIdInvalid;
-
-    if (!reader_state.active)
-        return error.SlotIdInvalid;
-
-    try reader_state.refreshCardPresent(state.allocator, &state.smart_card_client);
+    const reader_state = try state.reader_repository.refresh(state.io, slot_id, &state.smart_card_client);
 
     if (!reader_state.card_present)
         return error.TokenNoPresent;
@@ -216,11 +181,7 @@ pub fn getMechanismList(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    reader.lock.lockSharedUncancelable(state.io);
-    defer reader.lock.unlockShared(state.io);
-
-    const reader_state = reader.reader_states.getPtr(slot_id) orelse
-        return error.SlotIdInvalid;
+    const reader_state = try state.reader_repository.get(state.io, slot_id);
 
     if (!reader_state.active)
         return error.SlotIdInvalid;
@@ -263,11 +224,7 @@ pub fn getMechanismInfo(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    reader.lock.lockSharedUncancelable(state.io);
-    defer reader.lock.unlockShared(state.io);
-
-    const reader_state = reader.reader_states.get(slot_id) orelse
-        return error.SlotIdInvalid;
+    const reader_state = try state.reader_repository.get(state.io, slot_id);
 
     if (!reader_state.active)
         return error.SlotIdInvalid;

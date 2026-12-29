@@ -8,6 +8,7 @@ const operations = @import("operation.zig");
 const PaddedPin = @import("../smart-card/PaddedPin.zig");
 const PublicKeyFile = @import("../smart-card/PublicKeyFile.zig");
 const reader = @import("../smart-card/reader.zig");
+const ReaderRepository = @import("../smart-card/ReaderRepository.zig");
 
 pub fn Session(comptime Card: type) type {
     return struct {
@@ -21,6 +22,7 @@ pub fn Session(comptime Card: type) type {
         write_enabled: bool,
         operation: operations.Operation,
         objects: []object.Object,
+        reader_repository: *ReaderRepository,
 
         pub fn setPin(self: *Self, allocator: std.mem.Allocator, io: std.Io, old_pin: *const PaddedPin, new_pin: *const PaddedPin) !void {
             try self.login(io, old_pin);
@@ -28,17 +30,18 @@ pub fn Session(comptime Card: type) type {
         }
 
         pub fn login(self: *Self, io: std.Io, pin: *const PaddedPin) !void {
-            errdefer reader.setUserType(io, self.reader_id, reader.UserType.None);
+            errdefer self.reader_repository.setUserType(io, self.reader_id, reader.UserType.None);
             try self.card.verifyPin(self.allocator, pin);
-            reader.setUserType(io, self.reader_id, reader.UserType.User);
+
+            self.reader_repository.setUserType(io, self.reader_id, reader.UserType.User);
         }
 
         pub fn logout(self: *Self, io: std.Io) void {
-            reader.setUserType(io, self.reader_id, reader.UserType.None);
+            self.reader_repository.setUserType(io, self.reader_id, reader.UserType.None);
         }
 
         pub fn loggedIn(self: *Self, io: std.Io) bool {
-            return reader.getUserType(io, self.reader_id) != reader.UserType.None;
+            return self.reader_repository.getUserType(io, self.reader_id) != reader.UserType.None;
         }
 
         pub fn assertNoOperation(self: *Self) !void {

@@ -36,7 +36,7 @@ pub fn openSession(
         return error.ArgumentsBad;
 
     const write_enabled = (flags & pkcs.CKF_RW_SESSION) != 0;
-    session_handle.?.* = try state.sessions.newSession(state.allocator, state.io, &state.smart_card_client, slot_id, write_enabled);
+    session_handle.?.* = try state.sessions.newSession(state.allocator, state.io, &state.reader_repository, &state.smart_card_client, slot_id, write_enabled);
 }
 
 pub fn closeSession(
@@ -74,11 +74,7 @@ pub fn closeAllSessions(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    reader.lock.lockUncancelable(state.io);
-    defer reader.lock.unlock(state.io);
-
-    if (!reader.reader_states.contains(slot_id))
-        return error.SlotIdInvalid;
+    _ = try state.reader_repository.get(state.io, slot_id);
 
     try state.sessions.closeAllSessions(state.allocator, state.io, slot_id);
 }
@@ -113,7 +109,7 @@ pub fn getSessionInfo(
     session_info.?.slotID = current_session.reader_id;
     session_info.?.flags = pkcs.CKF_SERIAL_SESSION | (if (current_session.write_enabled) pkcs.CKF_RW_SESSION else 0);
 
-    const user_type = reader.getUserType(state.io, current_session.reader_id);
+    const user_type = state.reader_repository.getUserType(state.io, current_session.reader_id);
     session_info.?.state = switch (user_type) {
         reader.UserType.None => if (current_session.write_enabled) pkcs.CKS_RW_PUBLIC_SESSION else pkcs.CKS_RO_PUBLIC_SESSION,
         reader.UserType.User => if (current_session.write_enabled) pkcs.CKS_RW_USER_FUNCTIONS else pkcs.CKS_RO_USER_FUNCTIONS,

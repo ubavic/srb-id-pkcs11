@@ -8,6 +8,7 @@ const object = @import("../session/object.zig");
 const operation = @import("../session/operation.zig");
 const PublicKeyFile = @import("../smart-card/PublicKeyFile.zig");
 const reader = @import("../smart-card/reader.zig");
+const ReaderRepository = @import("../smart-card/ReaderRepository.zig");
 
 pub const slot_id: pkcs.CK_SLOT_ID = 1;
 pub const public_key_handle: pkcs.CK_OBJECT_HANDLE = 0x80000000;
@@ -33,14 +34,13 @@ pub fn newTestingState(comptime Card: type) ModuleState(Card) {
 
     const allocator = std.testing.allocator;
 
-    reader.reader_states = .init(allocator);
-
     return .{
         .initialized = false,
         .allocator = allocator,
         .io = std.testing.io,
         .smart_card_client = undefined,
         .sessions = try .init(allocator),
+        .reader_repository = .init(allocator),
     };
 }
 
@@ -66,7 +66,7 @@ pub fn addNewSessionWithCard(state: anytype, card: anytype, key_pair: *const Key
     if (!builtin.is_test)
         @compileError("not testing");
 
-    const allocator = std.testing.allocator;
+    const allocator = state.allocator;
 
     var key_file = PublicKeyFile{
         .id = @splat(0x01),
@@ -102,6 +102,7 @@ fn addSession(state: anytype, card: anytype, objects: []object.Object) !c_ulong 
         .reader_id = slot_id,
         .closed = false,
         .write_enabled = false,
+        .reader_repository = &state.reader_repository,
     });
 
     return state.sessions.next_session_id;
@@ -119,18 +120,21 @@ pub const ReaderOptions = struct {
     user_type: reader.UserType = .None,
 };
 
-pub fn addReader(options: ReaderOptions) !void {
-    try reader.reader_states.put(options.slot_id, .{
-        .name = "Testing reader",
-        .active = true,
-        .card_present = options.card_present,
-        .recognized = options.recognized,
-        .user_type = options.user_type,
-    });
+pub fn addReader(reader_repository: *ReaderRepository, options: ReaderOptions) !void {
+    var buffer: [64]u8 = undefined;
+    const name = try std.fmt.bufPrintSentinel(&buffer, "Testing reader {d}", .{options.slot_id}, 0);
+
+    reader_repository.next_reader_id = options.slot_id;
+    try reader_repository.addIfNotExists(std.testing.io, name);
+
+    const reader_state = reader_repository.reader_states.getPtr(options.slot_id) orelse unreachable;
+    reader_state.card_present = options.card_present;
+    reader_state.recognized = options.recognized;
+    reader_state.user_type = options.user_type;
 }
 
-pub fn login() !void {
-    try addReader(.{ .user_type = .User });
+pub fn login(reader_repository: *ReaderRepository) !void {
+    try addReader(reader_repository, .{ .user_type = .User });
 }
 
 pub fn expectOperation(
@@ -152,9 +156,10 @@ pub fn deinitTestingState(state: anytype) void {
 
         for (session.objects) |*o|
             o.deinit(session.allocator);
+
         session.allocator.free(session.objects);
     }
 
     state.sessions.sessions.deinit();
-    reader.reader_states.deinit();
+    state.reader_repository.deinit(state.io);
 }

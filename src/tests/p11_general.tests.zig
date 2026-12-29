@@ -5,7 +5,6 @@ const version = @import("options").version;
 const HealthyCard = @import("HealthyCard.helper.zig");
 const ModuleState = @import("../ModuleState.zig").ModuleState;
 const p11_general = @import("../p11_general.zig");
-const reader = @import("../smart-card/reader.zig");
 const test_helpers = @import("test.helper.zig");
 
 /// State for tests that run the real `initialize` and `finalize`.
@@ -126,18 +125,6 @@ test "initialize state locked" {
     try std.testing.expect(!testing_state.initialized);
 }
 
-test "initialize readers locked" {
-    var testing_state = test_helpers.newTestingState(HealthyCard);
-    defer test_helpers.deinitTestingState(&testing_state);
-
-    reader.lock.lockSharedUncancelable(testing_state.io);
-    defer reader.lock.unlockShared(testing_state.io);
-
-    const result = p11_general.initialize(&testing_state, null);
-    try std.testing.expectError(error.FunctionFailed, result);
-    try std.testing.expect(!testing_state.initialized);
-}
-
 test "finalize reserved not null" {
     var testing_state = test_helpers.newTestingState(HealthyCard);
     defer test_helpers.deinitTestingState(&testing_state);
@@ -172,20 +159,6 @@ test "finalize state locked" {
     try std.testing.expect(testing_state.initialized);
 }
 
-test "finalize readers locked" {
-    var testing_state = test_helpers.newTestingState(HealthyCard);
-    defer test_helpers.deinitTestingState(&testing_state);
-
-    testing_state.initialized = true;
-
-    reader.lock.lockSharedUncancelable(testing_state.io);
-    defer reader.lock.unlockShared(testing_state.io);
-
-    const result = p11_general.finalize(&testing_state, null);
-    try std.testing.expectError(error.FunctionFailed, result);
-    try std.testing.expect(testing_state.initialized);
-}
-
 test "initialize with all mutex functions and os locking" {
     var args = pkcs.CK_C_INITIALIZE_ARGS{
         .CreateMutex = createMutex,
@@ -213,14 +186,14 @@ test "initialize after finalize resets readers" {
     try std.testing.expect(state.initialized);
 
     // Pretend that a previous scan happened.
-    reader.scanned = true;
-    reader.next_reader_id = 5;
+    state.reader_repository.scanned = true;
+    state.reader_repository.next_reader_id = 5;
 
     const name = try std.testing.allocator.allocSentinel(u8, "Testing reader".len, 0);
     @memcpy(name, "Testing reader");
     errdefer std.testing.allocator.free(name);
 
-    try reader.reader_states.put(1, .{
+    try state.reader_repository.reader_states.put(1, .{
         .name = name,
         .active = true,
         .card_present = true,
@@ -230,14 +203,14 @@ test "initialize after finalize resets readers" {
 
     try p11_general.finalize(&state, null);
     try std.testing.expect(!state.initialized);
-    try std.testing.expect(!reader.scanned);
-    try std.testing.expectEqual(1, reader.next_reader_id);
+    try std.testing.expect(!state.reader_repository.scanned);
+    try std.testing.expectEqual(1, state.reader_repository.next_reader_id);
 
     try p11_general.initialize(&state, null);
     try std.testing.expect(state.initialized);
-    try std.testing.expect(!reader.scanned);
-    try std.testing.expectEqual(1, reader.next_reader_id);
-    try std.testing.expectEqual(0, reader.reader_states.count());
+    try std.testing.expect(!state.reader_repository.scanned);
+    try std.testing.expectEqual(1, state.reader_repository.next_reader_id);
+    try std.testing.expectEqual(0, state.reader_repository.reader_states.count());
     try std.testing.expectEqual(0, state.sessions.sessions.count());
 
     try p11_general.finalize(&state, null);

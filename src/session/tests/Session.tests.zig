@@ -12,6 +12,7 @@ test "operation assertion" {
         .reader_id = 1,
         .closed = false,
         .write_enabled = true,
+        .reader_repository = undefined,
         .operation = .{ .sign = .{
             .hasher = null,
             .key_size = 1024,

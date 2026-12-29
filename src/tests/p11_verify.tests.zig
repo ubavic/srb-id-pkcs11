@@ -84,7 +84,7 @@ test "verifyInit invalid key handle" {
 
     testing_state.initialized = true;
     const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-    try test_helpers.login();
+    try test_helpers.login(&testing_state.reader_repository);
 
     var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA256_RSA_PKCS };
 
@@ -244,7 +244,7 @@ test "verify" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA1_RSA_PKCS };
         var data: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -267,7 +267,7 @@ test "verify invalid signature" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_SHA1_RSA_PKCS };
         var data: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
@@ -389,7 +389,7 @@ test "verifyFinal" {
 
         testing_state.initialized = true;
         const id = try test_helpers.addNewSessionWithCard(&testing_state, HealthyCard{ .key_pair = &key_pair }, &key_pair);
-        try test_helpers.login();
+        try test_helpers.login(&testing_state.reader_repository);
 
         var mechanism = pkcs.CK_MECHANISM{ .mechanism = pkcs.CKM_RSA_PKCS };
         var data: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
