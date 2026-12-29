@@ -13,5 +13,16 @@ pub fn ModuleState(comptime Card: type) type {
         smart_card_client: pcsc.Client = undefined,
         sessions: SessionState(Card) = undefined,
         reader_repository: ReaderRepository = undefined,
+
+        // Does not release smart card client!
+        pub fn deinit(self: *@This()) void {
+            var it = self.sessions.sessions.valueIterator();
+            while (it.next()) |session|
+                session.closeSession() catch {};
+
+            self.sessions.sessions.deinit();
+            self.reader_repository.deinit(self.io);
+            self.initialized = false;
+        }
     };
 }

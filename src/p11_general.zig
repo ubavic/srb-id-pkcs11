@@ -65,16 +65,8 @@ pub fn finalize(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    var iterator = state.reader_repository.reader_states.iterator();
-    while (iterator.next()) |entry|
-        state.sessions.closeAllSessions(state.allocator, state.io, entry.key_ptr.*) catch {};
-
-    state.sessions.sessions.deinit();
-    state.reader_repository.deinit(state.io);
-
+    state.deinit();
     state.smart_card_client.deinit() catch {};
-
-    state.initialized = false;
 }
 
 pub fn getInfo(

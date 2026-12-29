@@ -27,6 +27,8 @@ const ShortResponseCard = struct {
         @memset(out_buffer[0..length], 0x01);
         return out_buffer[0..length];
     }
+
+    pub fn disconnect(_: *ShortResponseCard) !void {}
 };
 
 test "seedRandom cryptoki initialization" {

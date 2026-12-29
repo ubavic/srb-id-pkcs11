@@ -2,6 +2,7 @@ const builtin = @import("builtin");
 const pkcs = @import("pkcs");
 const std = @import("std");
 
+const HealthyCard = @import("HealthyCard.helper.zig");
 const KeyPair = @import("KeyPair.helper.zig");
 const ModuleState = @import("../ModuleState.zig").ModuleState;
 const object = @import("../session/object.zig");
@@ -44,12 +45,12 @@ pub fn newTestingState(comptime Card: type) ModuleState(Card) {
     };
 }
 
-/// Adds a session without objects. Its card must not be used.
+/// Adds a session without objects, for states that use `HealthyCard`.
 pub fn addNewSession(state: anytype) !c_ulong {
     if (!builtin.is_test)
         @compileError("not testing");
 
-    return addSession(state, undefined, &.{});
+    return addSession(state, HealthyCard{}, &.{});
 }
 
 /// Adds a session with `card` but without objects.
@@ -150,16 +151,5 @@ pub fn deinitTestingState(state: anytype) void {
     if (!builtin.is_test)
         @compileError("not testing");
 
-    var it = state.sessions.sessions.valueIterator();
-    while (it.next()) |session| {
-        session.resetOperation();
-
-        for (session.objects) |*o|
-            o.deinit(session.allocator);
-
-        session.allocator.free(session.objects);
-    }
-
-    state.sessions.sessions.deinit();
-    state.reader_repository.deinit(state.io);
+    state.deinit();
 }

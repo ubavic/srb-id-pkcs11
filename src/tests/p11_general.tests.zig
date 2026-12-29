@@ -159,6 +159,21 @@ test "finalize state locked" {
     try std.testing.expect(testing_state.initialized);
 }
 
+test "deinit disconnects open sessions" {
+    // `deinit` is called by the test itself, so no `deinitTestingState`.
+    var testing_state = test_helpers.newTestingState(HealthyCard);
+    testing_state.initialized = true;
+
+    var disconnects: usize = 0;
+    _ = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{ .disconnects = &disconnects });
+    _ = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{ .disconnects = &disconnects });
+
+    testing_state.deinit();
+
+    try std.testing.expectEqual(2, disconnects);
+    try std.testing.expect(!testing_state.initialized);
+}
+
 test "initialize with all mutex functions and os locking" {
     var args = pkcs.CK_C_INITIALIZE_ARGS{
         .CreateMutex = createMutex,
