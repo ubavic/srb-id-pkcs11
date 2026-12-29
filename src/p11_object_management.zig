@@ -2,7 +2,6 @@ const pkcs = @import("pkcs");
 const std = @import("std");
 
 const Attribute = @import("session/Attribute.zig");
-const operation = @import("session/operation.zig");
 
 pub fn createObject(
     _: anytype,
@@ -192,8 +191,8 @@ pub fn findObjectsInit(
     if (count > 0)
         search_template = try Attribute.parseAttributes(current_session.allocator, template.?[0..count]);
 
-    current_session.operation = operation.Operation{
-        .search = operation.Search{
+    current_session.operation = .{
+        .search = .{
             .index = 0,
             .search_template = search_template,
             .objects = current_session.objects,

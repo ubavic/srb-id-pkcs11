@@ -1,7 +1,6 @@
 const pkcs = @import("pkcs");
 const std = @import("std");
 
-const hasher = @import("session/hasher.zig");
 const operation = @import("session/operation.zig");
 
 pub fn signInit(
@@ -50,7 +49,6 @@ pub fn signInit(
         found_object.private_key.modulus.len,
         key,
     );
-
     current_session.operation = .{ .sign = sign_operation };
 }
 

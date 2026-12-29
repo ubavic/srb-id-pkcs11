@@ -44,7 +44,6 @@ pub fn decryptInit(
         key,
         found_object.private_key.modulus.len,
     );
-
     current_session.operation = .{ .decrypt = decrypt_operation };
 }
 

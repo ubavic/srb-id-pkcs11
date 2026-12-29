@@ -46,7 +46,6 @@ pub fn encryptInit(
     ) catch return error.GeneralError;
 
     const encrypt_operation = try operation.Encrypt.init(mechanism, public_key);
-
     current_session.operation = .{ .encrypt = encrypt_operation };
 }
 

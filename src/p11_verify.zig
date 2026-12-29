@@ -1,7 +1,6 @@
 const pkcs = @import("pkcs");
 const std = @import("std");
 
-const hasher = @import("session/hasher.zig");
 const operation = @import("session/operation.zig");
 
 pub fn verifyInit(
@@ -49,7 +48,6 @@ pub fn verifyInit(
     ) catch return error.GeneralError;
 
     const verify_operation = try operation.Verify.init(mechanism, public_key);
-
     current_session.operation = .{ .verify = verify_operation };
 }
 

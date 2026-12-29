@@ -1,7 +1,6 @@
 const pkcs = @import("pkcs");
 const std = @import("std");
 
-const hasher = @import("session/hasher.zig");
 const operation = @import("session/operation.zig");
 
 pub fn digestInit(
