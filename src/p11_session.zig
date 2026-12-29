@@ -55,7 +55,7 @@ pub fn closeSession(
     if (!state.initialized)
         return error.CryptokiNotInitialized;
 
-    try state.sessions.closeSession(state.allocator, state.io, session_handle);
+    try state.sessions.closeSession(state.io, session_handle);
 }
 
 pub fn closeAllSessions(

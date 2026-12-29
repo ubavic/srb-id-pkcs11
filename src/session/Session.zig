@@ -24,9 +24,9 @@ pub fn Session(comptime Card: type) type {
         objects: []object.Object,
         reader_repository: *ReaderRepository,
 
-        pub fn setPin(self: *Self, allocator: std.mem.Allocator, io: std.Io, old_pin: *const PaddedPin, new_pin: *const PaddedPin) !void {
+        pub fn setPin(self: *Self, io: std.Io, old_pin: *const PaddedPin, new_pin: *const PaddedPin) !void {
             try self.login(io, old_pin);
-            try self.card.setPin(allocator, old_pin, new_pin);
+            try self.card.setPin(self.allocator, old_pin, new_pin);
         }
 
         pub fn login(self: *Self, io: std.Io, pin: *const PaddedPin) !void {
@@ -76,43 +76,40 @@ pub fn Session(comptime Card: type) type {
             return error.ObjectHandleInvalid;
         }
 
-        pub fn loadObjects(
-            self: *Self,
-            allocator: std.mem.Allocator,
-        ) !void {
+        pub fn loadObjects(self: *Self) !void {
             const tx = try self.card.startTransaction();
             defer self.card.endTransaction(tx);
 
-            const index_content = try self.card.readFile(allocator, &.{ 0x8F, 0xFF });
-            defer allocator.free(index_content.data);
+            const index_content = try self.card.readFile(self.allocator, &.{ 0x8F, 0xFF });
+            defer self.allocator.free(index_content.data);
 
             var index = try Index.init(index_content.data);
 
-            var object_list = std.ArrayList(object.Object).initCapacity(allocator, index.length) catch
+            var object_list = std.ArrayList(object.Object).initCapacity(self.allocator, index.length) catch
                 return error.HostMemory;
             errdefer {
                 for (object_list.items) |*current_object|
-                    current_object.deinit(allocator);
-                object_list.deinit(allocator);
+                    current_object.deinit(self.allocator);
+                object_list.deinit(self.allocator);
             }
 
             var handle: pkcs.CK_OBJECT_HANDLE = 0x80000000;
             while (index.next()) |meta_file_name| {
-                const meta_file_content = try self.card.readFile(allocator, &meta_file_name);
-                defer allocator.free(meta_file_content.data);
+                const meta_file_content = try self.card.readFile(self.allocator, &meta_file_name);
+                defer self.allocator.free(meta_file_content.data);
 
                 const meta_file = try MetaFile.parse(meta_file_content.data);
 
                 switch (meta_file.class) {
                     0x01 => {
-                        const compressed_certificate_content = try self.card.readFile(allocator, &meta_file.file_name);
-                        defer allocator.free(compressed_certificate_content.data);
+                        const compressed_certificate_content = try self.card.readFile(self.allocator, &meta_file.file_name);
+                        defer self.allocator.free(compressed_certificate_content.data);
 
-                        const certificate_data = try object.CertificateObject.decompressCertificate(allocator, compressed_certificate_content.data);
-                        defer allocator.free(certificate_data);
+                        const certificate_data = try object.CertificateObject.decompressCertificate(self.allocator, compressed_certificate_content.data);
+                        defer self.allocator.free(certificate_data);
 
                         const cert_object = object.CertificateObject.parse(
-                            allocator,
+                            self.allocator,
                             handle,
                             certificate_data,
                             meta_file.id,
@@ -121,14 +118,14 @@ pub fn Session(comptime Card: type) type {
                         ) catch
                             continue;
 
-                        object_list.append(allocator, .{ .certificate = cert_object }) catch
+                        object_list.append(self.allocator, .{ .certificate = cert_object }) catch
                             return error.HostMemory;
 
                         handle += 8;
                     },
                     0x02 => {
-                        const pub_key_file_content = try self.card.readFile(allocator, &meta_file.file_name);
-                        defer allocator.free(pub_key_file_content.data);
+                        const pub_key_file_content = try self.card.readFile(self.allocator, &meta_file.file_name);
+                        defer self.allocator.free(pub_key_file_content.data);
 
                         var pub_key_file = PublicKeyFile{
                             .id = meta_file.id,
@@ -139,16 +136,16 @@ pub fn Session(comptime Card: type) type {
 
                         // The private key is fully described by the public key file.
                         // Select its file for the size, and do not read it.
-                        const private_key_size = try self.card.getSize(allocator, &pub_key_file.priv_key_file_name);
+                        const private_key_size = try self.card.getSize(self.allocator, &pub_key_file.priv_key_file_name);
 
-                        const public_key_object = try object.PublicKeyObject.createPublicKeyObject(allocator, pub_key_file, handle, pub_key_file_content.size);
-                        object_list.append(allocator, .{ .public_key = public_key_object }) catch
+                        const public_key_object = try object.PublicKeyObject.createPublicKeyObject(self.allocator, pub_key_file, handle, pub_key_file_content.size);
+                        object_list.append(self.allocator, .{ .public_key = public_key_object }) catch
                             return error.HostMemory;
 
                         handle += 8;
 
-                        const private_key_object = try object.PrivateKeyObject.createPrivateKeyObject(allocator, pub_key_file, handle, private_key_size);
-                        object_list.append(allocator, .{ .private_key = private_key_object }) catch
+                        const private_key_object = try object.PrivateKeyObject.createPrivateKeyObject(self.allocator, pub_key_file, handle, private_key_size);
+                        object_list.append(self.allocator, .{ .private_key = private_key_object }) catch
                             return error.HostMemory;
 
                         handle += 8;
@@ -160,11 +157,11 @@ pub fn Session(comptime Card: type) type {
                 }
             }
 
-            self.objects = object_list.toOwnedSlice(allocator) catch
+            self.objects = object_list.toOwnedSlice(self.allocator) catch
                 return error.HostMemory;
         }
 
-        pub fn closeSession(self: *Self, allocator: std.mem.Allocator) !void {
+        pub fn closeSession(self: *Self) !void {
             if (self.closed)
                 return error.SessionClosed;
 
@@ -172,9 +169,9 @@ pub fn Session(comptime Card: type) type {
             self.resetOperation();
 
             for (self.objects) |*o|
-                o.deinit(allocator);
+                o.deinit(self.allocator);
 
-            allocator.free(self.objects);
+            self.allocator.free(self.objects);
             self.objects = &.{};
 
             self.card.disconnect() catch {};

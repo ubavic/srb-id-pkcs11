@@ -334,7 +334,7 @@ pub fn setPIN(
 
     const padded_new_pin = try PaddedPin.construct(new_pin.?[0..new_pin_len]);
 
-    try current_session.setPin(state.allocator, state.io, &padded_old_pin, &padded_new_pin);
+    try current_session.setPin(state.io, &padded_old_pin, &padded_new_pin);
 }
 
 pub fn waitForSlotEvent(

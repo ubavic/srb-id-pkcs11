@@ -63,9 +63,9 @@ pub fn SessionState(comptime Card: type) type {
                 .operation = .none,
                 .reader_repository = reader_repository,
             };
-            errdefer new_session.closeSession(allocator) catch {};
+            errdefer new_session.closeSession() catch {};
 
-            try new_session.loadObjects(allocator);
+            try new_session.loadObjects();
 
             state.sessions.put(session_id, new_session) catch
                 return error.HostMemory;
@@ -94,7 +94,6 @@ pub fn SessionState(comptime Card: type) type {
 
         pub fn closeSession(
             state: *Self,
-            allocator: std.mem.Allocator,
             io: std.Io,
             session_handle: pkcs.CK_SESSION_HANDLE,
         ) !void {
@@ -105,7 +104,7 @@ pub fn SessionState(comptime Card: type) type {
             const current_session = state.sessions.getPtr(session_handle) orelse
                 return error.SessionHandleInvalid;
 
-            try current_session.closeSession(allocator);
+            try current_session.closeSession();
 
             if (!state.sessions.remove(session_handle))
                 return error.GeneralError;
@@ -132,7 +131,7 @@ pub fn SessionState(comptime Card: type) type {
                 if (entry.value_ptr.reader_id != slot_id)
                     continue;
 
-                entry.value_ptr.closeSession(allocator) catch {
+                entry.value_ptr.closeSession() catch {
                     errored = true;
                 };
 
