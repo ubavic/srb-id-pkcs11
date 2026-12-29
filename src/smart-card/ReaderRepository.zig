@@ -2,8 +2,8 @@ const pcsc = @import("pcsc");
 const pkcs = @import("pkcs");
 const std = @import("std");
 
-const ReaderState = @import("reader.zig").ReaderState;
-const UserType = @import("reader.zig").UserType;
+const ReaderState = @import("reader.zig");
+const UserType = ReaderState.UserType;
 
 const ReaderRepository = @This();
 
