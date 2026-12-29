@@ -1,6 +1,6 @@
 const std = @import("std");
 
-const ReaderState = @import("../reader.zig");
+const ReaderState = @import("../ReaderState.zig");
 
 test "write reader short name" {
     const zeros: [64]u8 = @splat(0x20);

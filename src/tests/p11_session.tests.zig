@@ -6,7 +6,7 @@ const HealthyCard = @import("HealthyCard.helper.zig");
 const p11_digest = @import("../p11_digest.zig");
 const p11_session = @import("../p11_session.zig");
 const p11_sign = @import("../p11_sign.zig");
-const reader = @import("../smart-card/reader.zig");
+const UserType = @import("../smart-card/ReaderState.zig").UserType;
 const test_helpers = @import("test.helper.zig");
 
 const pin = "1234";
@@ -262,7 +262,7 @@ test "getSessionInfo bad arguments" {
 test "getSessionInfo session states" {
     const cases = [_]struct {
         write_enabled: bool,
-        user_type: reader.UserType,
+        user_type: UserType,
         expected_state: pkcs.CK_STATE,
     }{
         .{ .write_enabled = false, .user_type = .None, .expected_state = pkcs.CKS_RO_PUBLIC_SESSION },

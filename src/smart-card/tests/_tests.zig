@@ -6,6 +6,6 @@ test {
     _ = @import("PaddedPin.tests.zig");
     _ = @import("PublicKeyFile.tests.zig");
     _ = @import("TokenInfo.tests.zig");
-    _ = @import("Reader.tests.zig");
+    _ = @import("ReaderState.tests.zig");
     _ = @import("ReaderRepository.tests.zig");
 }

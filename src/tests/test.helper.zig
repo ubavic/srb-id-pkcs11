@@ -8,7 +8,7 @@ const ModuleState = @import("../ModuleState.zig").ModuleState;
 const object = @import("../session/object.zig");
 const operation = @import("../session/operation.zig");
 const PublicKeyFile = @import("../smart-card/PublicKeyFile.zig");
-const reader = @import("../smart-card/reader.zig");
+const UserType = @import("../smart-card/ReaderState.zig").UserType;
 const ReaderRepository = @import("../smart-card/ReaderRepository.zig");
 
 pub const slot_id: pkcs.CK_SLOT_ID = 1;
@@ -118,7 +118,7 @@ pub const ReaderOptions = struct {
     slot_id: pkcs.CK_SLOT_ID = slot_id,
     card_present: bool = true,
     recognized: bool = true,
-    user_type: reader.UserType = .None,
+    user_type: UserType = .None,
 };
 
 pub fn addReader(reader_repository: *ReaderRepository, options: ReaderOptions) !void {

@@ -1,7 +1,6 @@
 const pkcs = @import("pkcs");
 
 const PaddedPin = @import("smart-card/PaddedPin.zig");
-const reader = @import("smart-card/reader.zig");
 
 pub fn openSession(
     state: anytype,
@@ -111,9 +110,9 @@ pub fn getSessionInfo(
 
     const user_type = state.reader_repository.getUserType(state.io, current_session.reader_id);
     session_info.?.state = switch (user_type) {
-        reader.UserType.None => if (current_session.write_enabled) pkcs.CKS_RW_PUBLIC_SESSION else pkcs.CKS_RO_PUBLIC_SESSION,
-        reader.UserType.User => if (current_session.write_enabled) pkcs.CKS_RW_USER_FUNCTIONS else pkcs.CKS_RO_USER_FUNCTIONS,
-        reader.UserType.SecurityOfficer => pkcs.CKS_RW_SO_FUNCTIONS,
+        .None => if (current_session.write_enabled) pkcs.CKS_RW_PUBLIC_SESSION else pkcs.CKS_RO_PUBLIC_SESSION,
+        .User => if (current_session.write_enabled) pkcs.CKS_RW_USER_FUNCTIONS else pkcs.CKS_RO_USER_FUNCTIONS,
+        .SecurityOfficer => pkcs.CKS_RW_SO_FUNCTIONS,
     };
 
     session_info.?.ulDeviceError = 0;

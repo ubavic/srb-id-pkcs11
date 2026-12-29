@@ -3,7 +3,6 @@ const pkcs = @import("pkcs");
 const std = @import("std");
 
 const ReaderRepository = @import("../ReaderRepository.zig");
-const UserType = @import("../reader.zig").UserType;
 
 fn expectSlots(repo: *ReaderRepository, only_with_token: bool, expected: []const pkcs.CK_SLOT_ID) !void {
     var slots = try repo.listSlots(std.testing.io, only_with_token);
@@ -60,7 +59,7 @@ test "add if not exists new reader state" {
     try std.testing.expect(reader_state.active);
     try std.testing.expect(!reader_state.card_present);
     try std.testing.expect(!reader_state.recognized);
-    try std.testing.expectEqual(UserType.None, reader_state.user_type);
+    try std.testing.expectEqual(.None, reader_state.user_type);
 }
 
 test "addIfNotExists reactivates known reader" {
@@ -96,7 +95,7 @@ test "get returns a copy" {
 
     const reader_state = try repo.get(std.testing.io, 1);
     try std.testing.expect(!reader_state.card_present);
-    try std.testing.expectEqual(UserType.None, reader_state.user_type);
+    try std.testing.expectEqual(.None, reader_state.user_type);
 }
 
 test "refresh invalid slot" {
@@ -157,9 +156,9 @@ test "user type of invalid slot" {
     var repo = ReaderRepository.init(std.testing.allocator);
     defer repo.deinit(std.testing.io);
 
-    repo.setUserType(std.testing.io, 1, UserType.User);
+    repo.setUserType(std.testing.io, 1, .User);
 
-    try std.testing.expectEqual(UserType.None, repo.getUserType(std.testing.io, 1));
+    try std.testing.expectEqual(.None, repo.getUserType(std.testing.io, 1));
     try std.testing.expectEqual(0, repo.reader_states.count());
 }
 
@@ -169,17 +168,17 @@ test "set and get user types" {
     try repo.addIfNotExists(std.testing.io, "reader1");
     try repo.addIfNotExists(std.testing.io, "reader2");
 
-    repo.setUserType(std.testing.io, 1, UserType.SecurityOfficer);
-    repo.setUserType(std.testing.io, 2, UserType.User);
+    repo.setUserType(std.testing.io, 1, .SecurityOfficer);
+    repo.setUserType(std.testing.io, 2, .User);
 
-    try std.testing.expectEqual(UserType.SecurityOfficer, repo.getUserType(std.testing.io, 1));
-    try std.testing.expectEqual(UserType.User, repo.getUserType(std.testing.io, 2));
+    try std.testing.expectEqual(.SecurityOfficer, repo.getUserType(std.testing.io, 1));
+    try std.testing.expectEqual(.User, repo.getUserType(std.testing.io, 2));
 
-    repo.setUserType(std.testing.io, 1, UserType.None);
-    repo.setUserType(std.testing.io, 2, UserType.None);
+    repo.setUserType(std.testing.io, 1, .None);
+    repo.setUserType(std.testing.io, 2, .None);
 
-    try std.testing.expectEqual(UserType.None, repo.getUserType(std.testing.io, 1));
-    try std.testing.expectEqual(UserType.None, repo.getUserType(std.testing.io, 2));
+    try std.testing.expectEqual(.None, repo.getUserType(std.testing.io, 1));
+    try std.testing.expectEqual(.None, repo.getUserType(std.testing.io, 2));
 
     repo.deinit(std.testing.io);
 }
