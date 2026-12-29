@@ -5,7 +5,7 @@ const std = @import("std");
 const Session = @import("Session.zig").Session;
 const ReaderRepository = @import("../smart-card/ReaderRepository.zig");
 
-pub fn SessionState(comptime Card: type) type {
+pub fn SessionRepository(comptime Card: type) type {
     return struct {
         const Self = @This();
 
