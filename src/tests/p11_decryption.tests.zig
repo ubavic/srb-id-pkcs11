@@ -652,7 +652,7 @@ test "decryptFinal" {
         var part_len: pkcs.CK_ULONG = part.len;
         try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, 64, &part, &part_len);
         part_len = part.len;
-        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data[64..].ptr, encrypted_data.len - 64, &part, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data[64..].ptr, uCast(encrypted_data.len - 64), &part, &part_len);
 
         var last_part: [KeyPair.max_size]u8 = undefined;
         var last_part_len: pkcs.CK_ULONG = last_part.len;
@@ -686,7 +686,7 @@ test "decryptFinal card failure" {
 
         var part: [KeyPair.max_size]u8 = undefined;
         var part_len: pkcs.CK_ULONG = uCast(part.len);
-        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &part, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &part, &part_len);
 
         var last_part: [KeyPair.max_size]u8 = undefined;
         var last_part_len: pkcs.CK_ULONG = uCast(last_part.len);

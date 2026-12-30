@@ -459,7 +459,7 @@ fn searchAttribute(attribute_type: pkcs.CK_ATTRIBUTE_TYPE, value: []const u8) pk
     return .{
         .type = attribute_type,
         .pValue = if (value.len == 0) null else @constCast(value.ptr),
-        .ulValueLen = value.len,
+        .ulValueLen = @intCast(value.len),
     };
 }
 

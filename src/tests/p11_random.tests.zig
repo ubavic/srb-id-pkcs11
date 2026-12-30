@@ -5,6 +5,8 @@ const HealthyCard = @import("HealthyCard.helper.zig");
 const p11_random = @import("../p11_random.zig");
 const test_helpers = @import("test.helper.zig");
 
+const uCast = test_helpers.uCast;
+
 /// The most random bytes requested from the card at once.
 const segment_size = 128;
 
@@ -138,7 +140,7 @@ test "generateRandom splits request into segments" {
         const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
         var random_data: [512]u8 = @splat(0x00);
-        try p11_random.generateRandom(&testing_state, id, &random_data, size);
+        try p11_random.generateRandom(&testing_state, id, &random_data, uCast(size));
 
         const card = &test_helpers.getSession(&testing_state, id).card;
         try std.testing.expectEqual((size + segment_size - 1) / segment_size, card.random_requests);
@@ -162,7 +164,7 @@ test "generateRandom card failure" {
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, Card.init(.{}, .{ .fail_index = 0, .err = error.DeviceRemoved }));
 
     var random_data: [16]u8 = undefined;
-    const result = p11_random.generateRandom(&testing_state, id, &random_data, random_data.len);
+    const result = p11_random.generateRandom(&testing_state, id, &random_data, uCast(random_data.len));
     try std.testing.expectError(error.DeviceRemoved, result);
 
     const card = &test_helpers.getSession(&testing_state, id).card;
@@ -182,7 +184,7 @@ test "generateRandom card failure ends transaction" {
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, Card.init(.{}, .{ .fail_index = 2 }));
 
     var random_data: [300]u8 = undefined;
-    const result = p11_random.generateRandom(&testing_state, id, &random_data, random_data.len);
+    const result = p11_random.generateRandom(&testing_state, id, &random_data, uCast(random_data.len));
     try std.testing.expectError(error.DeviceError, result);
 
     const card = &test_helpers.getSession(&testing_state, id).card;
@@ -199,7 +201,7 @@ test "generateRandom short card response" {
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, ShortResponseCard{});
 
     var random_data: [16]u8 = undefined;
-    const result = p11_random.generateRandom(&testing_state, id, &random_data, random_data.len);
+    const result = p11_random.generateRandom(&testing_state, id, &random_data, uCast(random_data.len));
     try std.testing.expectError(error.DeviceError, result);
     try std.testing.expectEqual(0, test_helpers.getSession(&testing_state, id).card.open_transactions);
 }
