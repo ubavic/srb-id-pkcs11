@@ -153,3 +153,10 @@ pub fn deinitTestingState(state: anytype) void {
 
     state.deinit();
 }
+
+pub fn uCast(i: anytype) pkcs.CK_ULONG {
+    return if (builtin.os.tag == .windows)
+        @intCast(i)
+    else
+        i;
+}
