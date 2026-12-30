@@ -20,7 +20,7 @@ fn encryptData(
     var encrypted_data_len: pkcs.CK_ULONG = uCast(encrypted_data.len);
 
     try p11_encryption.encryptInit(state, session_handle, mechanism, test_helpers.public_key_handle);
-    try p11_encryption.encrypt(state, session_handle, data.ptr, data.len, encrypted_data.ptr, &encrypted_data_len);
+    try p11_encryption.encrypt(state, session_handle, data.ptr, uCast(data.len), encrypted_data.ptr, &encrypted_data_len);
 
     return encrypted_data[0..encrypted_data_len];
 }

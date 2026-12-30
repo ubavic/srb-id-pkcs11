@@ -9,6 +9,8 @@ const p11_sign = @import("../p11_sign.zig");
 const UserType = @import("../smart-card/ReaderState.zig").UserType;
 const test_helpers = @import("test.helper.zig");
 
+const uCast = test_helpers.uCast;
+
 const pin = "1234";
 
 fn startDigest(state: anytype, session_handle: pkcs.CK_SESSION_HANDLE) !void {
@@ -304,7 +306,7 @@ test "login cryptoki initialization" {
     var testing_state = test_helpers.newTestingState(HealthyCard);
     defer test_helpers.deinitTestingState(&testing_state);
 
-    const result = p11_session.login(&testing_state, 0, pkcs.CKU_USER, pin, pin.len);
+    const result = p11_session.login(&testing_state, 0, pkcs.CKU_USER, pin, uCast(pin.len));
     try std.testing.expectError(error.CryptokiNotInitialized, result);
 }
 
@@ -314,7 +316,7 @@ test "login invalid session handle" {
 
     testing_state.initialized = true;
 
-    const result = p11_session.login(&testing_state, 42, pkcs.CKU_USER, pin, pin.len);
+    const result = p11_session.login(&testing_state, 42, pkcs.CKU_USER, pin, uCast(pin.len));
     try std.testing.expectError(error.SessionHandleInvalid, result);
 }
 
@@ -326,10 +328,10 @@ test "login user type invalid" {
     try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
-    const result1 = p11_session.login(&testing_state, id, pkcs.CKU_SO, pin, pin.len);
+    const result1 = p11_session.login(&testing_state, id, pkcs.CKU_SO, pin, uCast(pin.len));
     try std.testing.expectError(error.UserTypeInvalid, result1);
 
-    const result2 = p11_session.login(&testing_state, id, pkcs.CKU_CONTEXT_SPECIFIC, pin, pin.len);
+    const result2 = p11_session.login(&testing_state, id, pkcs.CKU_CONTEXT_SPECIFIC, pin, uCast(pin.len));
     try std.testing.expectError(error.UserTypeInvalid, result2);
 
     try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
@@ -343,7 +345,7 @@ test "login bad arguments" {
     try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
-    const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, null, pin.len);
+    const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, null, uCast(pin.len));
     try std.testing.expectError(error.ArgumentsBad, result);
     try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));
 }
@@ -373,7 +375,7 @@ test "login user already logged in" {
     try test_helpers.addReader(&testing_state.reader_repository, .{ .user_type = .User });
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, HealthyCard{});
 
-    const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, pin, pin.len);
+    const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, pin, uCast(pin.len));
     try std.testing.expectError(error.UserAlreadyLoggedIn, result);
 }
 
@@ -407,7 +409,7 @@ test "login card failure" {
     try test_helpers.addReader(&testing_state.reader_repository, .{});
     const id = try test_helpers.addNewSessionWithoutKeys(&testing_state, Card.init(.{}, .{ .fail_index = 0, .err = error.DeviceRemoved }));
 
-    const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, pin, pin.len);
+    const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, pin, uCast(pin.len));
     try std.testing.expectError(error.DeviceRemoved, result);
     try std.testing.expect(test_helpers.getSession(&testing_state, id).card.has_induced_failure);
     try std.testing.expectEqual(.None, testing_state.reader_repository.getUserType(testing_state.io, test_helpers.slot_id));

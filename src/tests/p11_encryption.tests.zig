@@ -20,7 +20,7 @@ fn expectDecryptsTo(
     var data_len: pkcs.CK_ULONG = data.len;
 
     try p11_decryption.decryptInit(state, session_handle, mechanism, test_helpers.private_key_handle);
-    try p11_decryption.decrypt(state, session_handle, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+    try p11_decryption.decrypt(state, session_handle, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
     try std.testing.expectEqualSlices(u8, expected, data[0..data_len]);
 }
 
@@ -171,12 +171,12 @@ test "encrypt encrypted data size query keeps operation" {
         var encrypted_data: [KeyPair.max_size]u8 = undefined;
         var encrypted_data_len: pkcs.CK_ULONG = 0;
 
-        try p11_encryption.encrypt(&testing_state, id, &data, data.len, null, &encrypted_data_len);
+        try p11_encryption.encrypt(&testing_state, id, &data, uCast(data.len), null, &encrypted_data_len);
         try std.testing.expectEqual(key_pair.size(), encrypted_data_len);
         try test_helpers.expectOperation(&testing_state, id, .encrypt);
 
         encrypted_data_len = uCast(key_pair.size() - 1);
-        const result = p11_encryption.encrypt(&testing_state, id, &data, data.len, &encrypted_data, &encrypted_data_len);
+        const result = p11_encryption.encrypt(&testing_state, id, &data, uCast(data.len), &encrypted_data, &encrypted_data_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try test_helpers.expectOperation(&testing_state, id, .encrypt);
     }
@@ -522,7 +522,7 @@ test "encryptFinal" {
 
         try p11_encryption.encryptUpdate(&testing_state, id, data.ptr, 64, &encrypted_part, &encrypted_part_len);
         encrypted_part_len = encrypted_part.len;
-        try p11_encryption.encryptUpdate(&testing_state, id, data[64..].ptr, data.len - 64, &encrypted_part, &encrypted_part_len);
+        try p11_encryption.encryptUpdate(&testing_state, id, data[64..].ptr, uCast(data.len - 64), &encrypted_part, &encrypted_part_len);
 
         var encrypted_data: [KeyPair.max_size]u8 = undefined;
         var encrypted_data_len: pkcs.CK_ULONG = encrypted_data.len;
