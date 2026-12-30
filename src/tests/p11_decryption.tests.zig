@@ -613,7 +613,7 @@ test "decryptFinal buffer too small returns required length" {
 
         var part: [KeyPair.max_size]u8 = undefined;
         var part_len: pkcs.CK_ULONG = uCast(part.len);
-        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &part, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &part, &part_len);
 
         var last_part: [KeyPair.max_size]u8 = undefined;
         var last_part_len: pkcs.CK_ULONG = uCast(key_pair.size() - 1);

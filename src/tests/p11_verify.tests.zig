@@ -16,7 +16,7 @@ fn signData(
     data: []u8,
     signature: []u8,
 ) ![]u8 {
-    var signature_len: pkcs.CK_ULONG = signature.len;
+    var signature_len: pkcs.CK_ULONG = uCast(signature.len);
 
     try p11_sign.signInit(state, session_handle, mechanism, test_helpers.private_key_handle);
     try p11_sign.sign(state, session_handle, data.ptr, data.len, signature.ptr, &signature_len);
