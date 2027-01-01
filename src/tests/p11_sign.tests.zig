@@ -8,6 +8,8 @@ const p11_sign = @import("../p11_sign.zig");
 const p11_verify = @import("../p11_verify.zig");
 const test_helpers = @import("test.helper.zig");
 
+const uCast = test_helpers.uCast;
+
 test "signInit cryptoki initialization" {
     var testing_state = test_helpers.newTestingState(HealthyCard);
     defer test_helpers.deinitTestingState(&testing_state);
@@ -183,7 +185,7 @@ test "sign signature size query keeps operation" {
         try std.testing.expectEqual(key_pair.size(), signature_len);
         try test_helpers.expectOperation(&testing_state, id, .sign);
 
-        signature_len = key_pair.size() - 1;
+        signature_len = uCast(key_pair.size() - 1);
         const result = p11_sign.sign(&testing_state, id, &data, data.len, &signature, &signature_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try test_helpers.expectOperation(&testing_state, id, .sign);
@@ -208,7 +210,7 @@ test "sign buffer too small returns required length" {
 
         var data: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
         var signature: [KeyPair.max_size]u8 = undefined;
-        var signature_len: pkcs.CK_ULONG = key_pair.size() - 1;
+        var signature_len: pkcs.CK_ULONG = uCast(key_pair.size() - 1);
 
         const result = p11_sign.sign(&testing_state, id, &data, data.len, &signature, &signature_len);
         try std.testing.expectError(error.BufferTooSmall, result);
@@ -437,7 +439,7 @@ test "signFinal signature size query keeps operation" {
         try std.testing.expectEqual(key_pair.size(), signature_len);
         try test_helpers.expectOperation(&testing_state, id, .sign);
 
-        signature_len = key_pair.size() - 1;
+        signature_len = uCast(key_pair.size() - 1);
         const result = p11_sign.signFinal(&testing_state, id, &signature, &signature_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try test_helpers.expectOperation(&testing_state, id, .sign);
@@ -463,7 +465,7 @@ test "signFinal buffer too small returns required length" {
         try p11_sign.signUpdate(&testing_state, id, &data, data.len);
 
         var signature: [KeyPair.max_size]u8 = undefined;
-        var signature_len: pkcs.CK_ULONG = key_pair.size() - 1;
+        var signature_len: pkcs.CK_ULONG = uCast(key_pair.size() - 1);
 
         const result = p11_sign.signFinal(&testing_state, id, &signature, &signature_len);
         try std.testing.expectError(error.BufferTooSmall, result);

@@ -9,6 +9,8 @@ const p11_sign = @import("../p11_sign.zig");
 const UserType = @import("../smart-card/ReaderState.zig").UserType;
 const test_helpers = @import("test.helper.zig");
 
+const uCast = test_helpers.uCast;
+
 const pin = "1234";
 
 fn startDigest(state: anytype, session_handle: pkcs.CK_SESSION_HANDLE) !void {
@@ -358,7 +360,7 @@ test "login invalid pin" {
 
     const invalid_pins = [_][]const u8{ "123", "123456789", "12a4" };
     for (invalid_pins) |invalid_pin| {
-        const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, invalid_pin.ptr, invalid_pin.len);
+        const result = p11_session.login(&testing_state, id, pkcs.CKU_USER, invalid_pin.ptr, uCast(invalid_pin.len));
         try std.testing.expectError(error.PinIncorrect, result);
     }
 

@@ -7,6 +7,8 @@ const p11_decryption = @import("../p11_decryption.zig");
 const p11_encryption = @import("../p11_encryption.zig");
 const test_helpers = @import("test.helper.zig");
 
+const uCast = test_helpers.uCast;
+
 fn expectDecryptsTo(
     state: anytype,
     session_handle: pkcs.CK_SESSION_HANDLE,
@@ -18,7 +20,7 @@ fn expectDecryptsTo(
     var data_len: pkcs.CK_ULONG = data.len;
 
     try p11_decryption.decryptInit(state, session_handle, mechanism, test_helpers.private_key_handle);
-    try p11_decryption.decrypt(state, session_handle, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+    try p11_decryption.decrypt(state, session_handle, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
     try std.testing.expectEqualSlices(u8, expected, data[0..data_len]);
 }
 
@@ -169,12 +171,12 @@ test "encrypt encrypted data size query keeps operation" {
         var encrypted_data: [KeyPair.max_size]u8 = undefined;
         var encrypted_data_len: pkcs.CK_ULONG = 0;
 
-        try p11_encryption.encrypt(&testing_state, id, &data, data.len, null, &encrypted_data_len);
+        try p11_encryption.encrypt(&testing_state, id, &data, uCast(data.len), null, &encrypted_data_len);
         try std.testing.expectEqual(key_pair.size(), encrypted_data_len);
         try test_helpers.expectOperation(&testing_state, id, .encrypt);
 
-        encrypted_data_len = key_pair.size() - 1;
-        const result = p11_encryption.encrypt(&testing_state, id, &data, data.len, &encrypted_data, &encrypted_data_len);
+        encrypted_data_len = uCast(key_pair.size() - 1);
+        const result = p11_encryption.encrypt(&testing_state, id, &data, uCast(data.len), &encrypted_data, &encrypted_data_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try test_helpers.expectOperation(&testing_state, id, .encrypt);
     }
@@ -196,7 +198,7 @@ test "encrypt buffer too small returns required length" {
 
         const data: [4]u8 = .{ 0x31, 0x32, 0x33, 0x34 };
         var encrypted_data: [KeyPair.max_size]u8 = undefined;
-        var encrypted_data_len: pkcs.CK_ULONG = key_pair.size() - 1;
+        var encrypted_data_len: pkcs.CK_ULONG = uCast(key_pair.size() - 1);
 
         const result = p11_encryption.encrypt(&testing_state, id, &data, data.len, &encrypted_data, &encrypted_data_len);
         try std.testing.expectError(error.BufferTooSmall, result);
@@ -229,12 +231,12 @@ test "encrypt bad arguments" {
         var encrypted_data_len: pkcs.CK_ULONG = encrypted_data.len;
 
         try p11_encryption.encryptInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-        const result1 = p11_encryption.encrypt(&testing_state, id, &data, data.len, &encrypted_data, null);
+        const result1 = p11_encryption.encrypt(&testing_state, id, &data, uCast(data.len), &encrypted_data, null);
         try std.testing.expectError(error.ArgumentsBad, result1);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
         try p11_encryption.encryptInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-        const result2 = p11_encryption.encrypt(&testing_state, id, null, data.len, &encrypted_data, &encrypted_data_len);
+        const result2 = p11_encryption.encrypt(&testing_state, id, null, uCast(data.len), &encrypted_data, &encrypted_data_len);
         try std.testing.expectError(error.ArgumentsBad, result2);
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
@@ -258,7 +260,7 @@ test "encrypt data length range" {
         const data_buffer: [KeyPair.max_size]u8 = @splat(0x01);
         const too_long_data = data_buffer[0 .. key_pair.size() - 10];
         try p11_encryption.encryptInit(&testing_state, id, &padded_mechanism, test_helpers.public_key_handle);
-        const result1 = p11_encryption.encrypt(&testing_state, id, too_long_data.ptr, too_long_data.len, &encrypted_data, &encrypted_data_len);
+        const result1 = p11_encryption.encrypt(&testing_state, id, too_long_data.ptr, uCast(too_long_data.len), &encrypted_data, &encrypted_data_len);
         try std.testing.expectError(error.DataLenRange, result1);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
@@ -455,7 +457,7 @@ test "encryptFinal encrypted data size query keeps operation" {
         try std.testing.expectEqual(key_pair.size(), encrypted_data_len);
         try test_helpers.expectOperation(&testing_state, id, .encrypt);
 
-        encrypted_data_len = key_pair.size() - 1;
+        encrypted_data_len = uCast(key_pair.size() - 1);
         const result = p11_encryption.encryptFinal(&testing_state, id, &encrypted_data, &encrypted_data_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try test_helpers.expectOperation(&testing_state, id, .encrypt);
@@ -482,7 +484,7 @@ test "encryptFinal buffer too small returns required length" {
         try p11_encryption.encryptUpdate(&testing_state, id, &data, data.len, &encrypted_part, &encrypted_part_len);
 
         var encrypted_data: [KeyPair.max_size]u8 = undefined;
-        var encrypted_data_len: pkcs.CK_ULONG = key_pair.size() - 1;
+        var encrypted_data_len: pkcs.CK_ULONG = uCast(key_pair.size() - 1);
 
         const result = p11_encryption.encryptFinal(&testing_state, id, &encrypted_data, &encrypted_data_len);
         try std.testing.expectError(error.BufferTooSmall, result);
@@ -520,7 +522,7 @@ test "encryptFinal" {
 
         try p11_encryption.encryptUpdate(&testing_state, id, data.ptr, 64, &encrypted_part, &encrypted_part_len);
         encrypted_part_len = encrypted_part.len;
-        try p11_encryption.encryptUpdate(&testing_state, id, data[64..].ptr, data.len - 64, &encrypted_part, &encrypted_part_len);
+        try p11_encryption.encryptUpdate(&testing_state, id, data[64..].ptr, uCast(data.len - 64), &encrypted_part, &encrypted_part_len);
 
         var encrypted_data: [KeyPair.max_size]u8 = undefined;
         var encrypted_data_len: pkcs.CK_ULONG = encrypted_data.len;
