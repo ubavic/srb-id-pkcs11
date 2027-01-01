@@ -8,6 +8,8 @@ const p11_decryption = @import("../p11_decryption.zig");
 const p11_encryption = @import("../p11_encryption.zig");
 const test_helpers = @import("test.helper.zig");
 
+const uCast = test_helpers.uCast;
+
 fn encryptData(
     state: anytype,
     session_handle: pkcs.CK_SESSION_HANDLE,
@@ -15,10 +17,10 @@ fn encryptData(
     data: []const u8,
     encrypted_data: []u8,
 ) ![]u8 {
-    var encrypted_data_len: pkcs.CK_ULONG = encrypted_data.len;
+    var encrypted_data_len: pkcs.CK_ULONG = uCast(encrypted_data.len);
 
     try p11_encryption.encryptInit(state, session_handle, mechanism, test_helpers.public_key_handle);
-    try p11_encryption.encrypt(state, session_handle, data.ptr, data.len, encrypted_data.ptr, &encrypted_data_len);
+    try p11_encryption.encrypt(state, session_handle, data.ptr, uCast(data.len), encrypted_data.ptr, &encrypted_data_len);
 
     return encrypted_data[0..encrypted_data_len];
 }
@@ -187,12 +189,12 @@ test "decrypt data size query keeps operation" {
         var data: [KeyPair.max_size]u8 = undefined;
         var data_len: pkcs.CK_ULONG = 0;
 
-        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, null, &data_len);
+        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), null, &data_len);
         try std.testing.expectEqual(key_pair.size(), data_len);
         try test_helpers.expectOperation(&testing_state, id, .decrypt);
 
-        data_len = key_pair.size() - 1;
-        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        data_len = uCast(key_pair.size() - 1);
+        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try test_helpers.expectOperation(&testing_state, id, .decrypt);
         try std.testing.expectEqual(0, test_helpers.getSession(&testing_state, id).card.decrypt_requests);
@@ -219,14 +221,14 @@ test "decrypt buffer too small returns required length" {
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
 
         var data: [KeyPair.max_size]u8 = undefined;
-        var data_len: pkcs.CK_ULONG = key_pair.size() - 1;
+        var data_len: pkcs.CK_ULONG = uCast(key_pair.size() - 1);
 
-        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try std.testing.expectEqual(key_pair.size(), data_len);
         try test_helpers.expectOperation(&testing_state, id, .decrypt);
 
-        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectEqualSlices(u8, &message, data[0..data_len]);
         try std.testing.expectEqual(1, test_helpers.getSession(&testing_state, id).card.decrypt_requests);
         try test_helpers.expectOperation(&testing_state, id, .none);
@@ -252,12 +254,12 @@ test "decrypt bad arguments" {
         var data_len: pkcs.CK_ULONG = data.len;
 
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
-        const result1 = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, null);
+        const result1 = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, null);
         try std.testing.expectError(error.ArgumentsBad, result1);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
-        const result2 = p11_decryption.decrypt(&testing_state, id, null, encrypted_data.len, &data, &data_len);
+        const result2 = p11_decryption.decrypt(&testing_state, id, null, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.ArgumentsBad, result2);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
@@ -287,8 +289,8 @@ test "decrypt fails on multipart operation" {
 
         try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, 64, &data, &data_len);
 
-        data_len = data.len;
-        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        data_len = uCast(data.len);
+        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.FunctionCanceled, result);
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
@@ -314,7 +316,7 @@ test "decrypt encrypted data length range" {
         var data: [KeyPair.max_size]u8 = undefined;
         var data_len: pkcs.CK_ULONG = data.len;
 
-        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.EncryptedDataLenRange, result);
         try test_helpers.expectOperation(&testing_state, id, .none);
         try std.testing.expectEqual(0, test_helpers.getSession(&testing_state, id).card.decrypt_requests);
@@ -346,7 +348,7 @@ test "decrypt invalid padding" {
 
         var data: [KeyPair.max_size]u8 = undefined;
         var data_len: pkcs.CK_ULONG = data.len;
-        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.EncryptedDataInvalid, result);
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
@@ -373,7 +375,7 @@ test "decrypt" {
 
         var data: [KeyPair.max_size]u8 = undefined;
         var data_len: pkcs.CK_ULONG = data.len;
-        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectEqualSlices(u8, &message, data[0..data_len]);
         try std.testing.expectEqual(1, test_helpers.getSession(&testing_state, id).card.decrypt_requests);
         try test_helpers.expectOperation(&testing_state, id, .none);
@@ -404,7 +406,7 @@ test "decrypt card failure" {
 
         var data: [KeyPair.max_size]u8 = undefined;
         var data_len: pkcs.CK_ULONG = data.len;
-        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.DeviceRemoved, result);
         try std.testing.expect(test_helpers.getSession(&testing_state, id).card.has_induced_failure);
         try test_helpers.expectOperation(&testing_state, id, .none);
@@ -435,12 +437,12 @@ test "decrypt card failure after successful decryption" {
         var data_len: pkcs.CK_ULONG = data.len;
 
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
-        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        try p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expect(!test_helpers.getSession(&testing_state, id).card.has_induced_failure);
 
-        data_len = data.len;
+        data_len = uCast(data.len);
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
-        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &data, &data_len);
+        const result = p11_decryption.decrypt(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &data, &data_len);
         try std.testing.expectError(error.DeviceError, result);
         try std.testing.expect(test_helpers.getSession(&testing_state, id).card.has_induced_failure);
         try test_helpers.expectOperation(&testing_state, id, .none);
@@ -490,12 +492,12 @@ test "decryptUpdate bad arguments" {
         var part_len: pkcs.CK_ULONG = part.len;
 
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
-        const result1 = p11_decryption.decryptUpdate(&testing_state, id, &encrypted_part, encrypted_part.len, &part, null);
+        const result1 = p11_decryption.decryptUpdate(&testing_state, id, &encrypted_part, uCast(encrypted_part.len), &part, null);
         try std.testing.expectError(error.ArgumentsBad, result1);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
         try p11_decryption.decryptInit(&testing_state, id, &mechanism, test_helpers.private_key_handle);
-        const result2 = p11_decryption.decryptUpdate(&testing_state, id, null, encrypted_part.len, &part, &part_len);
+        const result2 = p11_decryption.decryptUpdate(&testing_state, id, null, uCast(encrypted_part.len), &part, &part_len);
         try std.testing.expectError(error.ArgumentsBad, result2);
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
@@ -520,11 +522,11 @@ test "decryptUpdate produces no output" {
         var part: [KeyPair.max_size]u8 = undefined;
         var part_len: pkcs.CK_ULONG = part.len;
 
-        try p11_decryption.decryptUpdate(&testing_state, id, &encrypted_part, encrypted_part.len, null, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, &encrypted_part, uCast(encrypted_part.len), null, &part_len);
         try std.testing.expectEqual(0, part_len);
 
         part_len = part.len;
-        try p11_decryption.decryptUpdate(&testing_state, id, &encrypted_part, encrypted_part.len, &part, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, &encrypted_part, uCast(encrypted_part.len), &part, &part_len);
         try std.testing.expectEqual(0, part_len);
         try test_helpers.expectOperation(&testing_state, id, .decrypt);
         try std.testing.expectEqual(0, test_helpers.getSession(&testing_state, id).card.decrypt_requests);
@@ -583,7 +585,7 @@ test "decryptFinal data size query keeps operation" {
         try std.testing.expectEqual(key_pair.size(), last_part_len);
         try test_helpers.expectOperation(&testing_state, id, .decrypt);
 
-        last_part_len = key_pair.size() - 1;
+        last_part_len = uCast(key_pair.size() - 1);
         const result = p11_decryption.decryptFinal(&testing_state, id, &last_part, &last_part_len);
         try std.testing.expectError(error.BufferTooSmall, result);
         try test_helpers.expectOperation(&testing_state, id, .decrypt);
@@ -611,10 +613,10 @@ test "decryptFinal buffer too small returns required length" {
 
         var part: [KeyPair.max_size]u8 = undefined;
         var part_len: pkcs.CK_ULONG = part.len;
-        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &part, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &part, &part_len);
 
         var last_part: [KeyPair.max_size]u8 = undefined;
-        var last_part_len: pkcs.CK_ULONG = key_pair.size() - 1;
+        var last_part_len: pkcs.CK_ULONG = uCast(key_pair.size() - 1);
 
         const result = p11_decryption.decryptFinal(&testing_state, id, &last_part, &last_part_len);
         try std.testing.expectError(error.BufferTooSmall, result);
@@ -650,7 +652,7 @@ test "decryptFinal" {
         var part_len: pkcs.CK_ULONG = part.len;
         try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, 64, &part, &part_len);
         part_len = part.len;
-        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data[64..].ptr, encrypted_data.len - 64, &part, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data[64..].ptr, uCast(encrypted_data.len - 64), &part, &part_len);
 
         var last_part: [KeyPair.max_size]u8 = undefined;
         var last_part_len: pkcs.CK_ULONG = last_part.len;
@@ -684,7 +686,7 @@ test "decryptFinal card failure" {
 
         var part: [KeyPair.max_size]u8 = undefined;
         var part_len: pkcs.CK_ULONG = part.len;
-        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, encrypted_data.len, &part, &part_len);
+        try p11_decryption.decryptUpdate(&testing_state, id, encrypted_data.ptr, uCast(encrypted_data.len), &part, &part_len);
 
         var last_part: [KeyPair.max_size]u8 = undefined;
         var last_part_len: pkcs.CK_ULONG = last_part.len;

@@ -7,6 +7,8 @@ const p11_sign = @import("../p11_sign.zig");
 const p11_verify = @import("../p11_verify.zig");
 const test_helpers = @import("test.helper.zig");
 
+const uCast = test_helpers.uCast;
+
 fn signData(
     state: anytype,
     session_handle: pkcs.CK_SESSION_HANDLE,
@@ -14,7 +16,7 @@ fn signData(
     data: []u8,
     signature: []u8,
 ) ![]u8 {
-    var signature_len: pkcs.CK_ULONG = signature.len;
+    var signature_len: pkcs.CK_ULONG = uCast(signature.len);
 
     try p11_sign.signInit(state, session_handle, mechanism, test_helpers.private_key_handle);
     try p11_sign.sign(state, session_handle, data.ptr, data.len, signature.ptr, &signature_len);
@@ -175,12 +177,12 @@ test "verify bad arguments" {
     const signature = signature_buffer[0..key_pair.size()];
 
     try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-    const result1 = p11_verify.verify(&testing_state, id, null, data.len, signature.ptr, signature.len);
+    const result1 = p11_verify.verify(&testing_state, id, null, uCast(data.len), signature.ptr, uCast(signature.len));
     try std.testing.expectError(error.ArgumentsBad, result1);
     try test_helpers.expectOperation(&testing_state, id, .none);
 
     try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-    const result2 = p11_verify.verify(&testing_state, id, &data, data.len, null, signature.len);
+    const result2 = p11_verify.verify(&testing_state, id, &data, uCast(data.len), null, uCast(signature.len));
     try std.testing.expectError(error.ArgumentsBad, result2);
     try test_helpers.expectOperation(&testing_state, id, .none);
 }
@@ -203,7 +205,7 @@ test "verify signature length range" {
         const signature_buffer: [KeyPair.max_size]u8 = @splat(0x01);
         const signature = signature_buffer[0 .. key_pair.size() - 1];
 
-        const result = p11_verify.verify(&testing_state, id, &data, data.len, signature.ptr, signature.len);
+        const result = p11_verify.verify(&testing_state, id, &data, uCast(data.len), signature.ptr, uCast(signature.len));
         try std.testing.expectError(error.SignatureLenRange, result);
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
@@ -228,7 +230,7 @@ test "verify fails on multipart operation" {
         const signature = signature_buffer[0..key_pair.size()];
         try p11_verify.verifyUpdate(&testing_state, id, &data, data.len);
 
-        const result = p11_verify.verify(&testing_state, id, &data, data.len, signature.ptr, signature.len);
+        const result = p11_verify.verify(&testing_state, id, &data, uCast(data.len), signature.ptr, uCast(signature.len));
         try std.testing.expectError(error.FunctionCanceled, result);
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
@@ -252,7 +254,7 @@ test "verify" {
         const signature = try signData(&testing_state, id, &mechanism, &data, &signature_buffer);
 
         try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-        try p11_verify.verify(&testing_state, id, &data, data.len, signature.ptr, signature.len);
+        try p11_verify.verify(&testing_state, id, &data, uCast(data.len), signature.ptr, uCast(signature.len));
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
 }
@@ -276,13 +278,13 @@ test "verify invalid signature" {
 
         const other_data: [4]u8 = .{ 0x31, 0x32, 0x33, 0x35 };
         try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-        const result1 = p11_verify.verify(&testing_state, id, &other_data, other_data.len, signature.ptr, signature.len);
+        const result1 = p11_verify.verify(&testing_state, id, &other_data, uCast(other_data.len), signature.ptr, uCast(signature.len));
         try std.testing.expectError(error.SignatureInvalid, result1);
         try test_helpers.expectOperation(&testing_state, id, .none);
 
         signature[signature.len - 1] ^= 0xFF;
         try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-        const result2 = p11_verify.verify(&testing_state, id, &data, data.len, signature.ptr, signature.len);
+        const result2 = p11_verify.verify(&testing_state, id, &data, uCast(data.len), signature.ptr, uCast(signature.len));
         try std.testing.expectError(error.SignatureInvalid, result2);
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
@@ -369,12 +371,12 @@ test "verifyFinal bad arguments" {
     const signature = signature_buffer[0 .. key_pair.size() - 1];
 
     try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-    const result1 = p11_verify.verifyFinal(&testing_state, id, null, key_pair.size());
+    const result1 = p11_verify.verifyFinal(&testing_state, id, null, uCast(key_pair.size()));
     try std.testing.expectError(error.ArgumentsBad, result1);
     try test_helpers.expectOperation(&testing_state, id, .none);
 
     try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
-    const result2 = p11_verify.verifyFinal(&testing_state, id, signature.ptr, signature.len);
+    const result2 = p11_verify.verifyFinal(&testing_state, id, signature.ptr, uCast(signature.len));
     try std.testing.expectError(error.SignatureLenRange, result2);
     try test_helpers.expectOperation(&testing_state, id, .none);
 }
@@ -399,7 +401,7 @@ test "verifyFinal" {
         try p11_verify.verifyInit(&testing_state, id, &mechanism, test_helpers.public_key_handle);
         try p11_verify.verifyUpdate(&testing_state, id, data[0..2], 2);
         try p11_verify.verifyUpdate(&testing_state, id, data[2..4], 2);
-        try p11_verify.verifyFinal(&testing_state, id, signature.ptr, signature.len);
+        try p11_verify.verifyFinal(&testing_state, id, signature.ptr, uCast(signature.len));
         try test_helpers.expectOperation(&testing_state, id, .none);
     }
 }
