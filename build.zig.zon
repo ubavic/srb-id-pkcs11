@@ -4,8 +4,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .pcsc = .{
-            .url = "git+https://github.com/ubavic/pcsc-z#93a8112734f30f2c8866434302819415b822edf4",
-            .hash = "pcsc-0.1.0-sAX2ftQhBgA4eIzZcQ6-puQh0NJ_iwTVdqSs6nHw7AjF",
+            .url = "git+https://github.com/ubavic/pcsc-z#526eb2befe04a944570b1322344bc698f88326c8",
+            .hash = "pcsc-0.1.0-sAX2fn8kBgB6jM-UBa-fAEwFdaQZCO9jP5VlE2GPCQgX",
         },
     },
     .paths = .{""},
